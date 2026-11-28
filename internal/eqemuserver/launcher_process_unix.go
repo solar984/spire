@@ -65,7 +65,7 @@ func (l *Launcher) startLauncherProcess() error {
 		return err
 	}
 
-	cmd := exec.Command(tmpBin, "eqemu-server:launcher", "start")
+	cmd := exec.Command(tmpBin, "eqemu-server:launcher", "start", "--resume")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Dir = l.pathmgmt.GetEQEmuServerPath()
 	if err := cmd.Start(); err != nil {

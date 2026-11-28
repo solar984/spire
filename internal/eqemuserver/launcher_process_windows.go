@@ -87,7 +87,7 @@ func (l *Launcher) startLauncherProcess() error {
 		return err
 	}
 
-	cmd := exec.Command(tmpBin, "eqemu-server:launcher", "start")
+	cmd := exec.Command(tmpBin, "eqemu-server:launcher", "start", "--resume")
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		CreationFlags: DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
 		HideWindow:    true,

@@ -3,10 +3,12 @@ package eqemuserver
 import (
 	"github.com/Akkadius/spire/internal/env"
 	"github.com/Akkadius/spire/internal/logger"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/spf13/cobra"
 )
 
 type LauncherCmd struct {
+	resume   bool
 	logger   *logger.AppLogger `json:"logger,omitempty"`
 	command  *cobra.Command    `json:"command,omitempty"`
 	launcher *Launcher         `json:"launcher,omitempty"`
@@ -29,6 +31,8 @@ func NewLauncherCmd(
 		},
 	}
 
+	i.command.Flags().BoolVar(&i.resume, "resume", false, "Resume a requested launcher")
+	_ = i.command.Flags().MarkHidden("resume")
 	i.command.Run = i.Handle
 
 	return i
@@ -49,7 +53,19 @@ func (c *LauncherCmd) Handle(_ *cobra.Command, args []string) {
 
 	switch args[0] {
 	case "start":
-		err := c.launcher.Start()
+		start := c.launcher.Start
+		if c.resume {
+			// Stop may have been requested while the detached worker was starting.
+			instance, err := spireconfig.Load()
+			if err != nil {
+				c.logger.Fatal().Err(err).Msg("cannot read Spire launcher setting")
+			}
+			if !instance.LauncherStart {
+				return
+			}
+			start = c.launcher.prepareStart
+		}
+		err := start()
 		if err != nil {
 			c.logger.Fatal().Err(err).Msg("failed to start launcher")
 		}

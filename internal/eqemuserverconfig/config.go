@@ -41,7 +41,6 @@ type WebAdminLauncherConfig struct {
 	RunLoginserver              bool   `json:"runLoginserver"`
 	RunQueryServ                bool   `json:"runQueryServ"`
 	RunUcs                      bool   `json:"runUcs"`
-	IsRunning                   bool   `json:"isRunning"`
 	MinZoneProcesses            int    `json:"minZoneProcesses,omitempty"`
 	StaticZones                 string `json:"staticZones,omitempty"`
 	UpdateOpcodesOnStart        bool   `json:"updateOpcodesOnStart"`
@@ -191,7 +190,6 @@ type EQEmuConfigJson struct {
 	WebAdmin *WebAdminConfig `json:"web-admin,omitempty"`
 	Spire    struct {
 		HttpPort           int  `json:"http_port,omitempty"`
-		LauncherStart      bool `json:"launcher_start"`                 // starts server launcher
 		DisableAutoUpdates bool `json:"disable_auto_updates,omitempty"` // disable auto updates
 	} `json:"spire,omitempty"`
 }

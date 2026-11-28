@@ -2,6 +2,7 @@ package eqemuserverconfig
 
 import (
 	"github.com/Akkadius/spire/internal/http/routes"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/labstack/echo/v4"
 	"net/http"
 )
@@ -60,7 +61,6 @@ type LauncherConfig struct {
 	RunLoginserver              bool   `json:"runLoginserver"`
 	RunQueryServ                bool   `json:"runQueryServ"`
 	RunUcs                      bool   `json:"runUcs"`
-	IsRunning                   bool   `json:"isRunning"`
 	SpireLauncherStart          bool   `json:"spireLauncherStart"`
 	MinZoneProcesses            int    `json:"minZoneProcesses"`
 	StaticZones                 string `json:"staticZones"`
@@ -69,14 +69,20 @@ type LauncherConfig struct {
 }
 
 func (a *Controller) getLauncherConfig(c echo.Context) error {
-	cfg, _ := a.serverconfig.Get()
+	instance, err := spireconfig.Load()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, err.Error())
+	}
+	cfg, err := a.serverconfig.Get()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, err.Error())
+	}
 	l := LauncherConfig{
 		RunSharedMemory:             cfg.WebAdmin.Launcher.RunSharedMemory,
 		RunLoginserver:              cfg.WebAdmin.Launcher.RunLoginserver,
 		RunQueryServ:                cfg.WebAdmin.Launcher.RunQueryServ,
 		RunUcs:                      cfg.WebAdmin.Launcher.RunUcs,
-		IsRunning:                   cfg.WebAdmin.Launcher.IsRunning,
-		SpireLauncherStart:          cfg.Spire.LauncherStart,
+		SpireLauncherStart:          instance.LauncherStart,
 		MinZoneProcesses:            cfg.WebAdmin.Launcher.MinZoneProcesses,
 		StaticZones:                 cfg.WebAdmin.Launcher.StaticZones,
 		UpdateOpcodesOnStart:        cfg.WebAdmin.Launcher.UpdateOpcodesOnStart,
@@ -93,27 +99,24 @@ func (a *Controller) saveLauncherConfig(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, "Failed to bind config")
 	}
 
-	cfg, _ := a.serverconfig.Get()
+	cfg, err := a.serverconfig.Get()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, err.Error())
+	}
 	cfg.WebAdmin.Launcher.RunSharedMemory = config.RunSharedMemory
 	cfg.WebAdmin.Launcher.RunLoginserver = config.RunLoginserver
 	cfg.WebAdmin.Launcher.RunQueryServ = config.RunQueryServ
 	cfg.WebAdmin.Launcher.RunUcs = config.RunUcs
-	cfg.WebAdmin.Launcher.IsRunning = config.IsRunning
 	cfg.WebAdmin.Launcher.MinZoneProcesses = config.MinZoneProcesses
 	cfg.WebAdmin.Launcher.StaticZones = config.StaticZones
 	cfg.WebAdmin.Launcher.UpdateOpcodesOnStart = config.UpdateOpcodesOnStart
 	cfg.WebAdmin.Launcher.DeleteLogFilesOlderThanDays = config.DeleteLogFilesOlderThanDays
-	cfg.Spire.LauncherStart = config.SpireLauncherStart
-
-	// both launchers shouldn't be running at the same time
-	if cfg.Spire.LauncherStart {
-		cfg.WebAdmin.Launcher.IsRunning = false
-	}
+	// Start and Stop own the run flag. The options form may contain an older value.
 
 	err = a.serverconfig.Save(cfg)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, err.Error())
 	}
 
-	return c.JSON(http.StatusOK, config)
+	return a.getLauncherConfig(c)
 }

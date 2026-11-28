@@ -10,6 +10,7 @@ import (
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"github.com/Akkadius/spire/internal/rfsnotify"
 	"github.com/Akkadius/spire/internal/spire"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/websocket"
 	"github.com/shirou/gopsutil/v3/process"
 	"golang.org/x/sync/errgroup"
@@ -50,7 +51,6 @@ type Launcher struct {
 
 	// properties
 	configLastModified          time.Time
-	isRunning                   bool // this is set by the server config
 	runSharedMemory             bool
 	runLoginserver              bool
 	runQueryServ                bool
@@ -119,13 +119,20 @@ func NewLauncher(
 // It only does anything if the server has the launcher set to run
 func (l *Launcher) Process() {
 	for {
+		instance, err := spireconfig.Load()
+		if err != nil {
+			l.logger.Error().Err(err).Msg("Cannot read Spire launcher setting")
+			return
+		}
+		if !instance.LauncherStart {
+			return
+		}
+
 		now := time.Now()
 		stat, err := os.Stat(l.pathmgmt.GetEQEmuServerConfigFilePath())
 		if err != nil {
-			l.logger.Debug().
-				Any("error", err.Error()).
-				Any("isRunning", l.isRunning).
-				Msg("Error getting server config file stat")
+			l.logger.Error().Err(err).Msg("Cannot read game config")
+			return
 		}
 
 		timeToRunTruncation := l.lastRanLogTruncationTime.IsZero() || time.Now().Sub(l.lastRanLogTruncationTime) > time.Hour
@@ -138,16 +145,19 @@ func (l *Launcher) Process() {
 		l.logger.DebugVvv().
 			Any("configStatTime", time.Now().Sub(now).String()).
 			Any("configLastModified", l.configLastModified).
-			Any("isRunning", l.isRunning).
 			Msg("Main launcher process loop")
 
-		if stat.ModTime().After(l.configLastModified) {
+		if !stat.ModTime().Equal(l.configLastModified) {
+			cfg, err := l.serverconfig.Get()
+			if err != nil {
+				l.logger.Error().Err(err).Msg("Cannot read game config")
+				return
+			}
+			l.loadServerConfig(cfg)
 			l.configLastModified = stat.ModTime()
-			l.loadServerConfig()
 			l.logger.Debug().
 				Any("configLastModified", l.configLastModified).
 				Any("statTime", time.Now().Sub(now).String()).
-				Any("isRunning", l.isRunning).
 				Any("runSharedMemory", l.runSharedMemory).
 				Any("runLoginserver", l.runLoginserver).
 				Any("runQueryServ", l.runQueryServ).
@@ -156,11 +166,8 @@ func (l *Launcher) Process() {
 				Msg("Detected server config change")
 		}
 
-		if l.isRunning {
-			err := l.Supervisor()
-			if err != nil {
-				fmt.Printf("Error running server launcher supervisor: %v\n", err)
-			}
+		if err := l.Supervisor(); err != nil {
+			fmt.Printf("Error running server launcher supervisor: %v\n", err)
 		}
 
 		// variable sleep time based on the number of processes running
@@ -190,38 +197,32 @@ func (l *Launcher) Process() {
 
 // StartLauncherProcess starts the launcher process
 func (l *Launcher) StartLauncherProcess() error {
-	cfg, _ := l.serverconfig.Get()
-	cfg.WebAdmin.Launcher.IsRunning = false // shut off legacy launcher in-case it's running
-	cfg.Spire.LauncherStart = true
-	err := l.serverconfig.Save(cfg)
-	if err != nil {
-		return err
-
-	}
-
-	err = l.checkIfLauncherIsRunning()
-	if err != nil {
+	if err := spireconfig.SetLauncherStart(true); err != nil {
 		return err
 	}
-
-	err = l.startLauncherProcess()
-	if err != nil {
+	if err := l.checkIfLauncherIsRunning(); err != nil {
 		return err
 	}
-	return nil
+	return l.startLauncherProcess()
 }
 
-// Start starts the launcher
-// Only call this from the launcher process itself
+// Start is an explicit foreground Start request.
 func (l *Launcher) Start() error {
-	err := l.checkIfLauncherIsRunning()
+	if err := spireconfig.SetLauncherStart(true); err != nil {
+		return err
+	}
+	return l.prepareStart()
+}
+
+func (l *Launcher) prepareStart() error {
+	if err := l.checkIfLauncherIsRunning(); err != nil {
+		return err
+	}
+	cfg, err := l.serverconfig.Get()
 	if err != nil {
 		return err
 	}
-
-	l.loadServerConfig()
-
-	cfg, _ := l.serverconfig.Get()
+	l.loadServerConfig(cfg)
 
 	l.logger.Info().
 		Any("World name", cfg.Server.World.Longname).
@@ -333,12 +334,6 @@ func (l *Launcher) Start() error {
 		return err
 	}
 
-	cfg.Spire.LauncherStart = true
-	err = l.serverconfig.Save(cfg)
-	if err != nil {
-		return err
-	}
-
 	return nil
 }
 
@@ -410,11 +405,7 @@ func (l *Launcher) Stop() error {
 		}
 	}
 
-	cfg, _ := l.serverconfig.Get()
-	cfg.WebAdmin.Launcher.IsRunning = false // shut off legacy launcher in-case it's running
-	cfg.Spire.LauncherStart = false
-	err := l.serverconfig.Save(cfg)
-	if err != nil {
+	if err := spireconfig.SetLauncherStart(false); err != nil {
 		return err
 	}
 
@@ -666,12 +657,10 @@ func (l *Launcher) startServerProcessSync(name string, args ...string) error {
 
 // loadServerConfig loads the server config
 // this is called on startup and when the server config changes
-func (l *Launcher) loadServerConfig() {
+func (l *Launcher) loadServerConfig(cfg eqemuserverconfig.EQEmuConfigJson) {
 	l.configMutex.Lock()
 	defer l.configMutex.Unlock()
 
-	cfg, _ := l.serverconfig.Get()
-	l.isRunning = cfg.Spire.LauncherStart
 	l.runSharedMemory = cfg.WebAdmin.Launcher.RunSharedMemory
 	l.runLoginserver = cfg.WebAdmin.Launcher.RunLoginserver
 	l.runQueryServ = cfg.WebAdmin.Launcher.RunQueryServ
@@ -698,11 +687,8 @@ func (l *Launcher) loadServerConfig() {
 		)
 	}
 
-	if cfg.WebAdmin.Launcher.DeleteLogFilesOlderThanDays == 0 {
-		cfg.WebAdmin.Launcher.DeleteLogFilesOlderThanDays = 7
+	if l.deleteLogFilesOlderThanDays == 0 {
 		l.deleteLogFilesOlderThanDays = 7
-		// save
-		_ = l.serverconfig.Save(cfg)
 	}
 
 	var staticZonesToBoot []string
@@ -767,21 +753,10 @@ func (l *Launcher) ServerProcessLauncherWatchdog() {
 	go func() {
 		l.logger.Info().Msg("Starting server process launcher watchdog")
 		for {
-			stat, err := os.Stat(l.pathmgmt.GetEQEmuServerConfigFilePath())
+			instance, err := spireconfig.Load()
 			if err != nil {
-				l.logger.Debug().
-					Any("error", err.Error()).
-					Any("isRunning", l.isRunning).
-					Msg("Error getting server config file stat")
-			} else {
-				if stat.ModTime().After(l.configLastModified) {
-					l.configLastModified = stat.ModTime()
-					l.loadServerConfig()
-					l.logger.Debug().Msg("Watchdog - Detected server config change")
-				}
-			}
-
-			if l.isRunning {
+				l.logger.Error().Err(err).Msg("Watchdog cannot read Spire launcher setting")
+			} else if instance.LauncherStart {
 				isLauncherRunning := false
 				processes, _ := process.Processes()
 				for _, p := range processes {
