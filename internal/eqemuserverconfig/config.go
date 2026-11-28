@@ -273,10 +273,8 @@ func (e *Config) Save(c EQEmuConfigJson) error {
 	return nil
 }
 
-// setConfigDefaults will set the default values for the config
-// especially for pointer values
+// Apply defaults in memory so reading a game config never rewrites it.
 func (e *Config) setConfigDefaults(c *EQEmuConfigJson) {
-	save := false
 	if c.WebAdmin == nil {
 		e.logger.Debug().Msg("Setting default web-admin config")
 		c.WebAdmin = &WebAdminConfig{
@@ -284,38 +282,26 @@ func (e *Config) setConfigDefaults(c *EQEmuConfigJson) {
 				HotReload: true,
 			},
 		}
-		save = true
 	}
-	if c.WebAdmin != nil {
-		if c.WebAdmin.Launcher == nil {
-			e.logger.Debug().Msg("Setting default web-admin launcher config")
-			c.WebAdmin.Launcher = &WebAdminLauncherConfig{
-				RunSharedMemory:             true,
-				RunLoginserver:              false,
-				RunQueryServ:                false,
-				RunUcs:                      true,
-				MinZoneProcesses:            10,
-				UpdateOpcodesOnStart:        true,
-				DeleteLogFilesOlderThanDays: 7,
-			}
-			save = true
-		}
-		if c.WebAdmin.Launcher != nil {
-			if c.WebAdmin.Launcher.MinZoneProcesses == 0 {
-				e.logger.Debug().Msg("Setting default web-admin launcher min zone processes")
-				c.WebAdmin.Launcher.MinZoneProcesses = 10
-				save = true
-			}
-
-			if c.WebAdmin.Version == "" {
-				e.logger.Debug().Msg("Setting default web-admin config version")
-				c.WebAdmin.Version = "1.0.0"
-				c.WebAdmin.Launcher.RunUcs = true
-				save = true
-			}
+	if c.WebAdmin.Launcher == nil {
+		e.logger.Debug().Msg("Setting default web-admin launcher config")
+		c.WebAdmin.Launcher = &WebAdminLauncherConfig{
+			RunSharedMemory:             true,
+			RunLoginserver:              false,
+			RunQueryServ:                false,
+			RunUcs:                      true,
+			MinZoneProcesses:            10,
+			UpdateOpcodesOnStart:        true,
+			DeleteLogFilesOlderThanDays: 7,
 		}
 	}
-	if save {
-		e.Save(*c)
+	if c.WebAdmin.Launcher.MinZoneProcesses == 0 {
+		e.logger.Debug().Msg("Setting default web-admin launcher min zone processes")
+		c.WebAdmin.Launcher.MinZoneProcesses = 10
+	}
+	if c.WebAdmin.Version == "" {
+		e.logger.Debug().Msg("Setting default web-admin config version")
+		c.WebAdmin.Version = "1.0.0"
+		c.WebAdmin.Launcher.RunUcs = true
 	}
 }
