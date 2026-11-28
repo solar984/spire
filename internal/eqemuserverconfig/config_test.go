@@ -51,23 +51,6 @@ func TestGetPreservesTitaniumConfig(t *testing.T) {
 	}
 }
 
-func TestSaveUsesConfiguredFilename(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "titanium.json")
-	paths := pathmgmt.NewPathManagement(spireconfig.Config{EQEmuConfigPath: path})
-	writer := NewConfig(logger.NewAppLogger(), paths)
-
-	if err := writer.Save(EQEmuConfigJson{}); err != nil {
-		t.Fatal(err)
-	}
-	if !writer.Exists() {
-		t.Fatalf("expected config at %s", path)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "eqemu_config.json")); !os.IsNotExist(err) {
-		t.Fatalf("unexpected default config: %v", err)
-	}
-}
-
 func TestGetKeepsInstanceCachesSeparate(t *testing.T) {
 	stamp := time.Unix(1700000000, 0)
 	for _, name := range []string{"first", "second"} {

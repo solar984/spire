@@ -20,12 +20,10 @@ import (
 	"github.com/Akkadius/spire/internal/desktop"
 	"github.com/Akkadius/spire/internal/encryption"
 	"github.com/Akkadius/spire/internal/eqemuanalytics"
-	"github.com/Akkadius/spire/internal/eqemuchangelog"
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	"github.com/Akkadius/spire/internal/eqtraders"
 	"github.com/Akkadius/spire/internal/generators"
-	"github.com/Akkadius/spire/internal/github"
 	"github.com/Akkadius/spire/internal/http"
 	"github.com/Akkadius/spire/internal/http/controllers"
 	"github.com/Akkadius/spire/internal/http/crudcontrollers"
@@ -38,12 +36,10 @@ import (
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"github.com/Akkadius/spire/internal/permissions"
 	"github.com/Akkadius/spire/internal/query"
-	"github.com/Akkadius/spire/internal/questapi"
 	"github.com/Akkadius/spire/internal/spire"
 	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/system"
 	"github.com/Akkadius/spire/internal/telnet"
-	"github.com/Akkadius/spire/internal/unzip"
 	"github.com/Akkadius/spire/internal/user"
 	"github.com/Akkadius/spire/internal/websocket"
 	"github.com/gertd/go-pluralize"
@@ -88,42 +84,33 @@ func InitializeApplication() (App, error) {
 	settings := spire.NewSettings(connections)
 	init := spire.NewInit(connections, config, appLogger, settings, cache, encrypter, create, userUser)
 	connectionsController := controllers.NewConnectionsController(resolver, cache, create, check, service, init, userUser)
-	unzipper := unzip.NewUnzipper(appLogger)
-	sourceDownloader := github.NewGithubSourceDownloader(cache, unzipper)
-	parseService := questapi.NewParseService(cache, sourceDownloader)
-	examplesGithubSourcer := questapi.NewExamplesGithubSourcer(cache, sourceDownloader)
-	questapiController := questapi.NewController(parseService, examplesGithubSourcer)
 	appController := app.NewController(cache, init, userUser, settings, resolver)
 	queryController := query.NewController(resolver, appLogger)
 	exporter := clientfiles.NewExporter(appLogger)
 	importer := clientfiles.NewImporter(appLogger)
 	clientfilesController := clientfiles.NewController(exporter, importer, resolver)
 	staticMapController := staticmaps.NewStaticMapController(resolver)
-	releases := eqemuanalytics.NewReleases()
-	eqemuanalyticsController := eqemuanalytics.NewController(resolver, releases)
+	eqemuanalyticsController := eqemuanalytics.NewController(resolver)
 	authedController := eqemuanalytics.NewAuthedController(resolver)
-	changelog := eqemuchangelog.NewChangelog()
-	eqemuchangelogController := eqemuchangelog.NewController(resolver, changelog)
 	assetsController := assets.NewController(resolver)
 	permissionsController := permissions.NewController(resolver, service)
 	userController := user.NewController(resolver, userUser, encrypter)
 	settingsController := spire.NewSettingController(resolver, encrypter, settings)
 	telnetClient := telnet.NewClient(appLogger)
 	eqemuserverClient := eqemuserver.NewClient(telnetClient, appLogger)
-	updater := eqemuserver.NewUpdater(resolver, appLogger, config, settings, pathManagement, unzipper)
 	clientManager := websocket.NewClientManager(appLogger)
 	crashLogWatcher := eqemuserver.NewCrashLogWatcher(appLogger, config, pathManagement, clientManager)
 	launcher := eqemuserver.NewLauncher(appLogger, config, settings, pathManagement, eqemuserverClient, clientManager, crashLogWatcher)
 	userEvent := auditlog.NewUserEvent(resolver, cache)
-	eqemuserverController := eqemuserver.NewController(resolver, eqemuserverClient, appLogger, config, pathManagement, settings, updater, launcher, cache, userEvent)
-	publicController := eqemuserver.NewPublicController(resolver, eqemuserverClient, config, pathManagement, settings, updater)
+	eqemuserverController := eqemuserver.NewController(resolver, eqemuserverClient, appLogger, config, pathManagement, launcher, cache, userEvent)
+	publicController := eqemuserver.NewPublicController(resolver, eqemuserverClient, config, pathManagement, settings)
 	eqemuserverconfigController := eqemuserverconfig.NewController(config)
 	backupController := backup.NewController(mysql, pathManagement)
 	handler := websocket.NewHandler(pathManagement)
 	websocketController := websocket.NewController(pathManagement, handler, clientManager, appLogger)
 	systemController := system.NewController()
 	modelsController := models.NewController()
-	bootAppControllerGroups := provideControllers(helloWorldController, controller, meController, analyticsController, connectionsController, questapiController, appController, queryController, clientfilesController, staticMapController, eqemuanalyticsController, authedController, eqemuchangelogController, assetsController, permissionsController, userController, settingsController, eqemuserverController, publicController, eqemuserverconfigController, backupController, websocketController, systemController, modelsController)
+	bootAppControllerGroups := provideControllers(helloWorldController, controller, meController, analyticsController, connectionsController, appController, queryController, clientfilesController, staticMapController, eqemuanalyticsController, authedController, assetsController, permissionsController, userController, settingsController, eqemuserverController, publicController, eqemuserverconfigController, backupController, websocketController, systemController, modelsController)
 	aaAbilityController := crudcontrollers.NewAaAbilityController(resolver, userEvent)
 	aaRankController := crudcontrollers.NewAaRankController(resolver, userEvent)
 	aaRankEffectController := crudcontrollers.NewAaRankEffectController(resolver, userEvent)
@@ -373,20 +360,16 @@ func InitializeApplication() (App, error) {
 	httpServeCommand := cmd.NewHttpServeCommand(appLogger, server)
 	routesListCommand := cmd.NewRoutesListCommand(router)
 	migrateCommand := spire.NewMigrateCommand(connections)
-	parseCommand := questapi.NewParseCommand(parseService)
-	exampleTestCommand := questapi.NewExampleTestCommand(examplesGithubSourcer)
 	raceModelMapsCommand := generators.NewRaceModelMapsCommand()
-	changelogCommand := eqemuchangelog.NewChangelogCommand(db, changelog)
 	testFilesystemCommand := cmd.NewTestFilesystemCommand(pathManagement)
 	initCommand := spire.NewInitCommand(init)
 	changePasswordCommand := user.NewChangePasswordCommand(resolver, encrypter, userUser)
 	crashAnalyticsFingerprintBackfillCommand := spire.NewCrashAnalyticsCommand(pathManagement, resolver)
-	updateCommand := eqemuserver.NewUpdateCommand(appLogger, config, settings, pathManagement, launcher, updater)
 	launcherCmd := eqemuserver.NewLauncherCmd(appLogger, launcher)
 	launcherShimCmd := eqemuserver.NewLauncherShimCmd(launcher)
 	scrapeCommand := eqtraders.NewScrapeCommand(db, appLogger)
 	importCommand := eqtraders.NewImportCommand(db, appLogger)
-	v := ProvideCommands(helloWorldCommand, createCommand, generatorCommand, httpServeCommand, routesListCommand, migrateCommand, parseCommand, exampleTestCommand, raceModelMapsCommand, changelogCommand, testFilesystemCommand, initCommand, changePasswordCommand, crashAnalyticsFingerprintBackfillCommand, updateCommand, launcherCmd, launcherShimCmd, scrapeCommand, importCommand)
+	v := ProvideCommands(helloWorldCommand, createCommand, generatorCommand, httpServeCommand, routesListCommand, migrateCommand, raceModelMapsCommand, testFilesystemCommand, initCommand, changePasswordCommand, crashAnalyticsFingerprintBackfillCommand, launcherCmd, launcherShimCmd, scrapeCommand, importCommand)
 	webBoot := desktop.NewWebBoot(appLogger, server, config)
 	bootApp := NewApplication(db, cache, v, resolver, connections, router, webBoot, init)
 	return bootApp, nil

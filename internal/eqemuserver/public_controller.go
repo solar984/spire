@@ -21,7 +21,6 @@ type PublicController struct {
 	pathmgmt       *pathmgmt.PathManagement
 	settings       *spire.Settings
 	serverconfig   *eqemuserverconfig.Config
-	updater        *Updater
 }
 
 func NewPublicController(
@@ -30,14 +29,12 @@ func NewPublicController(
 	serverconfig *eqemuserverconfig.Config,
 	pathmgmt *pathmgmt.PathManagement,
 	settings *spire.Settings,
-	updater *Updater,
 ) *PublicController {
 	return &PublicController{
 		db:             db,
 		eqemuserverapi: api,
 		serverconfig:   serverconfig,
 		pathmgmt:       pathmgmt,
-		updater:        updater,
 		settings:       settings,
 	}
 }

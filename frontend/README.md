@@ -2,7 +2,7 @@
 
 ## Project setup
 ```
-npm install
+../scripts/install-frontend-deps.sh
 ```
 
 ### Compiles and hot-reloads for development

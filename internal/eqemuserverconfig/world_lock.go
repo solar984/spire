@@ -1,14 +1,9 @@
 package eqemuserverconfig
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strconv"
-
-	"github.com/Akkadius/spire/internal/configfile"
 )
 
 // Titanium compares JsonCpp's string form to the literal "true".
@@ -41,122 +36,36 @@ func (e *Config) ToggleWorldLocked() (bool, error) {
 }
 
 func (e *Config) editWorldLock(change func(bool) bool) (bool, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	path, err := filepath.EvalSymlinks(e.pathmgmt.GetEQEmuServerConfigFilePath())
-	if err != nil {
-		return false, err
-	}
-	lock, err := configfile.LockDir(filepath.Dir(path))
-	if err != nil {
-		return false, err
-	}
-	defer lock.Close()
-	info, err := os.Stat(path)
-	if err != nil {
-		return false, err
-	}
-	if !info.Mode().IsRegular() {
-		return false, fmt.Errorf("expected a regular game config at %s", path)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false, err
-	}
-	updated, locked, err := editWorldLockJSON(data, change)
-	if err != nil {
-		return false, fmt.Errorf("edit %s: %w", path, err)
-	}
-	if updated != nil {
-		if err := configfile.Replace(path, updated, info, info.Mode().Perm()); err != nil {
-			return false, err
-		}
-	}
-	e.cachedConfig = nil
-	return locked, nil
-}
-
-// jsonMemberBounds locates a value within a JSON object using the decoder's byte offsets.
-// A missing member has a negative start. Repeated target keys are ambiguous.
-func jsonMemberBounds(object []byte, name string) (start, end int, err error) {
-	dec := json.NewDecoder(bytes.NewReader(object))
-	opening, err := dec.Token()
-	if err != nil {
-		return 0, 0, err
-	}
-	if opening != json.Delim('{') {
-		return 0, 0, fmt.Errorf("expected an object containing %q", name)
-	}
-	start = -1
-	for dec.More() {
-		key, err := dec.Token()
+	var next bool
+	err := e.edit(func(doc []byte) ([]byte, error) {
+		// A lock command must target an existing world configuration.
+		world, err := fieldValue(doc, "server.world")
 		if err != nil {
-			return 0, 0, err
+			return nil, err
 		}
-		var value json.RawMessage
-		if err := dec.Decode(&value); err != nil {
-			return 0, 0, err
+		if len(world) == 0 || world[0] != '{' {
+			return nil, fmt.Errorf("missing world object")
 		}
-		if key == name {
-			if start >= 0 {
-				return 0, 0, fmt.Errorf("duplicate key %q", name)
+		const path = "server.world.locked"
+		value, err := fieldValue(doc, path)
+		if err != nil {
+			return nil, err
+		}
+		var current worldLock
+		if value != nil {
+			if err := json.Unmarshal(value, &current); err != nil {
+				return nil, err
 			}
-			end = int(dec.InputOffset())
-			start = end - len(value)
 		}
-	}
-	return start, end, nil
-}
-
-func editWorldLockJSON(data []byte, change func(bool) bool) ([]byte, bool, error) {
-	if !json.Valid(data) {
-		return nil, false, fmt.Errorf("invalid JSON")
-	}
-	object := data
-	offset := 0
-	for _, name := range []string{"server", "world"} {
-		start, end, err := jsonMemberBounds(object, name)
-		if err != nil {
-			return nil, false, err
+		next = change(bool(current))
+		if next == bool(current) {
+			return doc, nil
 		}
-		if start < 0 {
-			return nil, false, fmt.Errorf("missing %q object", name)
+		replacement := strconv.FormatBool(next)
+		if len(value) > 0 && value[0] == '"' {
+			replacement = strconv.Quote(replacement)
 		}
-		offset += start
-		object = object[start:end]
-	}
-
-	start, end, err := jsonMemberBounds(object, "locked")
-	if err != nil {
-		return nil, false, err
-	}
-	var current worldLock
-	if start >= 0 {
-		if err := json.Unmarshal(object[start:end], &current); err != nil {
-			return nil, false, err
-		}
-	}
-	next := change(bool(current))
-	if next == bool(current) {
-		return nil, next, nil
-	}
-
-	value := strconv.FormatBool(next)
-	if start < 0 {
-		// Insert before the first member, reusing its indentation and line endings.
-		rest := bytes.TrimLeft(object[1:], " \t\r\n")
-		start = len(object) - len(rest)
-		end = start
-		value = `"locked": ` + value
-		if rest[0] != '}' {
-			value += "," + string(object[1:start])
-		}
-	} else if object[start] == '"' {
-		value = strconv.Quote(value)
-	}
-	updated := make([]byte, 0, len(data)+len(value)-(end-start))
-	updated = append(updated, data[:offset+start]...)
-	updated = append(updated, value...)
-	updated = append(updated, data[offset+end:]...)
-	return updated, next, nil
+		return writeField(doc, path, json.RawMessage(replacement))
+	})
+	return next, err
 }

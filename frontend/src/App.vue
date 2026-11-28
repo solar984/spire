@@ -7,12 +7,6 @@
     />
     <keypress-commands-modal/>
     <router-view></router-view>
-    <app-update-modal
-      v-if="showUpdateModal"
-      :release="release"
-      @close="showUpdateModal = false"
-      :current-version="currentVersion"
-    />
   </div>
 </template>
 
@@ -27,26 +21,15 @@ import {LocalSettings, Setting} from "@/app/local-settings/localsettings";
 import {ROUTE} from "@/routes";
 import UserContext from "@/app/user/UserContext";
 import KeypressCommandsModal from "@/components/modals/KeypressCommandsModal.vue";
-import semver from "semver";
-import AppUpdateModal from "@/components/modals/AppUpdateModal.vue";
 import {SpireWebsocket} from "@/app/api/spire-websocket";
 import {Notify} from "@/app/Notify";
 import {WindowManager} from "@/app/window";
 
 export default {
   name: "App",
-  components: {AppUpdateModal, KeypressCommandsModal},
+  components: {KeypressCommandsModal},
   async beforeMount() {
     await AppEnv.init()
-  },
-
-  data() {
-    return {
-      release: {},
-      currentVersion: "",
-
-      showUpdateModal: false,
-    }
   },
 
   async mounted() {
@@ -85,19 +68,15 @@ export default {
     setTimeout(() => {
       AppEnv.routeCheckSpireInitialized(this.$route, this.$router)
     }, 1)
-
-    this.checkForSpireUpdate()
   },
 
   created() {
     SpireWebsocket.connect()
     EventBus.$on("SPELL_LEGACY_ICONS_ENABLED", this.loadSpellIconSettings);
-    EventBus.$on("CHECK_SPIRE_UPDATE", this.checkSpireUpdate);
     SpireWebsocket.addEventListener('message', this.handleWebsocketMessage);
   },
   destroyed() {
     EventBus.$off("SPELL_LEGACY_ICONS_ENABLED", this.loadSpellIconSettings);
-    EventBus.$off("CHECK_SPIRE_UPDATE", this.checkSpireUpdate);
     SpireWebsocket.removeEventListener('message', this.handleWebsocketMessage);
   },
 
@@ -265,59 +244,6 @@ export default {
       }
     },
 
-    checkSpireUpdate() {
-      this.checkForSpireUpdate(true)
-    },
-
-    checkForSpireUpdate(force = false) {
-      if (!AppEnv.isAppLocal()) {
-        console.log("skipping update check, not local app")
-        return
-      }
-
-      const current = AppEnv.getVersion()
-      this.currentVersion = current
-      const last_checked = LocalSettings.getLastCheckedUpdateTime()
-      const now = new Date().getTime() / 1000
-
-      // check if we've checked in the last 1 hour
-      if (now - last_checked < 3600 && !force) {
-        console.log("skipping update check, checked in last hour")
-        this.release = JSON.parse(LocalSettings.getLatestReleasePayload())
-        return
-      }
-
-      let latest = "0.0.0";
-
-      // fetch from github releases akkadius/spire
-      const url = 'https://api.github.com/repos/akkadius/spire/releases/latest'
-      fetch(url)
-        .then(response => response.json())
-        .then(data => {
-          latest = data.tag_name.replace("v", "")
-          this.release = data
-          const ignoredUpdateVersion = LocalSettings.getIgnoredUpdateVersion()
-
-          if (semver.gt(latest, current)) {
-            console.log("update available")
-            if (ignoredUpdateVersion !== latest) {
-              this.showUpdateModal = true;
-            } else {
-              console.log("update [%s] ignored", latest)
-            }
-          } else if (force) {
-            console.log("no update available")
-            Notify.toast("Already up to date!");
-          }
-
-          LocalSettings.setLastCheckedUpdateTime(new Date().getTime() / 1000)
-          LocalSettings.setLatestUpdateVersion(latest)
-          LocalSettings.setLatestReleasePayload(JSON.stringify(data))
-
-          this.currentVersion = current
-        })
-        .catch(err => console.error(err))
-    },
     handleWebsocketMessage(e) {
       if (e && e.data) {
         const data = JSON.parse(e.data)

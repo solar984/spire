@@ -28,7 +28,6 @@ func NewUserEvent(
 
 const (
 	EventServerLock          = "SERVER_LOCK"
-	EventServerUpdateRelease = "SERVER_UPDATE_RELEASE"
 	EventServerStart         = "SERVER_START"
 	EventServerStop          = "SERVER_STOP"
 	EventServerRestart       = "SERVER_RESTART"

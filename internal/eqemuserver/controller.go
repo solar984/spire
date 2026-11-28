@@ -16,7 +16,6 @@ import (
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/models"
 	"github.com/Akkadius/spire/internal/pathmgmt"
-	"github.com/Akkadius/spire/internal/spire"
 	"github.com/Akkadius/spire/internal/system"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -43,9 +42,7 @@ type Controller struct {
 	eqemuserverapi *Client
 	logger         *logger.AppLogger
 	pathmgmt       *pathmgmt.PathManagement
-	settings       *spire.Settings
 	serverconfig   *eqemuserverconfig.Config
-	updater        *Updater
 	launcher       *Launcher
 	cache          *gocache.Cache
 	userevent      *auditlog.UserEvent
@@ -57,8 +54,6 @@ func NewController(
 	logger *logger.AppLogger,
 	serverconfig *eqemuserverconfig.Config,
 	pathmgmt *pathmgmt.PathManagement,
-	settings *spire.Settings,
-	updater *Updater,
 	launcher *Launcher,
 	cache *gocache.Cache,
 	userevent *auditlog.UserEvent,
@@ -69,8 +64,6 @@ func NewController(
 		logger:         logger,
 		serverconfig:   serverconfig,
 		pathmgmt:       pathmgmt,
-		updater:        updater,
-		settings:       settings,
 		launcher:       launcher,
 		cache:          cache,
 		userevent:      userevent,
@@ -87,17 +80,6 @@ func (a *Controller) Routes() []*routes.Route {
 		routes.RegisterRoute(http.MethodPost, "eqemuserver/toggle-server-lock", a.toggleServerLock, nil),
 		routes.RegisterRoute(http.MethodGet, "eqemuserver/reload-types", a.getReloadTypes, nil),
 		routes.RegisterRoute(http.MethodPost, "eqemuserver/reload/:type", a.reload, nil),
-		routes.RegisterRoute(http.MethodGet, "eqemuserver/update-type", a.getUpdateType, nil),
-		routes.RegisterRoute(http.MethodPost, "eqemuserver/update-type/:update-type", a.setUpdateType, nil),
-		routes.RegisterRoute(http.MethodGet, "eqemuserver/version", a.serverVersion, nil),
-		routes.RegisterRoute(http.MethodPost, "eqemuserver/install-release/:release", a.installRelease, nil),
-		routes.RegisterRoute(http.MethodGet, "eqemuserver/get-build-info", a.getBuildInfo, nil),
-		routes.RegisterRoute(http.MethodPost, "eqemuserver/build", a.build, nil),
-		routes.RegisterRoute(http.MethodPost, "eqemuserver/build-clean", a.buildClean, nil),
-		routes.RegisterRoute(http.MethodPost, "eqemuserver/build-cancel", a.buildCancel, nil),
-		routes.RegisterRoute(http.MethodGet, "eqemuserver/build/current-branch", a.getBuildCurrentBranch, nil),
-		routes.RegisterRoute(http.MethodGet, "eqemuserver/build/branches", a.getBuildBranches, nil),
-		routes.RegisterRoute(http.MethodPost, "eqemuserver/build/branch/:branch", a.setBuildBranch, nil),
 		routes.RegisterRoute(http.MethodGet, "eqemuserver/dashboard-stats", a.getDashboardStats, nil),
 		routes.RegisterRoute(http.MethodGet, "eqemuserver/manual-backup/:type", a.getManualBackup, nil),
 		routes.RegisterRoute(http.MethodGet, "eqemuserver/logs", a.listLogFiles, nil),
@@ -347,364 +329,6 @@ func (a *Controller) getZoneList(c echo.Context) error {
 	r.ProcessInfo = zoneProcessInfo
 
 	return c.JSON(http.StatusOK, r)
-}
-
-// setUpdateType sets the update type for the server
-// options are release or self-compiled
-func (a *Controller) setUpdateType(c echo.Context) error {
-	updateType := c.Param("update-type")
-	updateTypes := []string{updateTypeRelease, updateTypeSelfCompiled}
-	if !contains(updateTypes, updateType) {
-		return c.JSON(
-			http.StatusInternalServerError,
-			echo.Map{"error": fmt.Sprintf("Update must be of type(s) [%v]", strings.Join(updateTypes, ", "))},
-		)
-	}
-
-	a.updater.SetUpdateType(updateType)
-
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{"message": fmt.Sprintf("Successfully set update type to [%v]", updateType)},
-	)
-}
-
-func (a *Controller) getUpdateType(c echo.Context) error {
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{"updateType": a.updater.GetUpdateType()},
-	)
-}
-
-func (a *Controller) serverVersion(c echo.Context) error {
-	v, err := a.updater.GetVersionInfo()
-	if err != nil {
-		return c.JSON(
-			http.StatusInternalServerError,
-			echo.Map{"error": err.Error()},
-		)
-	}
-
-	return c.JSON(
-		http.StatusOK,
-		v,
-	)
-}
-
-func (a *Controller) installRelease(c echo.Context) error {
-	// validation: check if server is online
-	online := false
-	processes, _ := process.Processes()
-	for _, p := range processes {
-		cmdline, err := p.Cmdline()
-		if err != nil {
-			return err
-		}
-		if strings.Contains(cmdline, "world") {
-			online = true
-		}
-	}
-
-	if online {
-		return c.JSON(
-			http.StatusInternalServerError,
-			echo.Map{"error": "You cannot issue an update while the server is online, please shut the server off before trying to update"},
-		)
-	}
-
-	release := c.Param("release")
-
-	err := a.updater.InstallRelease(release)
-	if err != nil {
-		return c.JSON(
-			http.StatusInternalServerError,
-			echo.Map{"error": err.Error()},
-		)
-	}
-
-	a.userevent.LogUserEvent(c, auditlog.EventServerUpdateRelease, fmt.Sprintf("Updated server to release [%v]", release))
-
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{"message": "Installed successfully"},
-	)
-}
-
-func (a *Controller) getBuildInfo(c echo.Context) error {
-	build, err := a.updater.GetBuildInfo()
-	if err != nil {
-		return c.JSON(
-			http.StatusInternalServerError,
-			echo.Map{"error": err.Error()},
-		)
-	}
-
-	return c.JSON(
-		http.StatusOK,
-		build,
-	)
-}
-
-type BuildContext struct {
-	SourceDirectory string `json:"source_directory"`
-	BuildTool       string `json:"build_tool"`
-	BuildCores      int    `json:"cores"`
-}
-
-func (a *Controller) build(c echo.Context) error {
-	r := new(BuildContext)
-	if err := c.Bind(r); err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	c.Response().WriteHeader(http.StatusOK)
-
-	cmd := exec.Command(r.BuildTool, fmt.Sprintf("-j%v", r.BuildCores))
-	cmd.Env = os.Environ()
-	if runtime.GOOS == "linux" {
-		cmd.Env = append(cmd.Env, "TERM=xterm")
-	}
-	cmd.Dir = r.SourceDirectory
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
-
-	cmd.Stderr = cmd.Stdout
-
-	err = cmd.Start()
-	if err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	merged := io.MultiReader(stdout)
-	scanner := bufio.NewScanner(merged)
-	for scanner.Scan() {
-		c.String(http.StatusOK, scanner.Text()+"\n")
-		c.Response().Flush()
-	}
-
-	err = cmd.Wait()
-	if err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	c.Response().Flush()
-
-	return nil
-}
-
-type CleanBuildContext struct {
-	SourceDirectory string `json:"source_directory"`
-	BuildTool       string `json:"build_tool"`
-}
-
-func (a *Controller) buildClean(c echo.Context) error {
-	r := new(CleanBuildContext)
-	if err := c.Bind(r); err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	c.Response().WriteHeader(http.StatusOK)
-
-	cmd := exec.Command(r.BuildTool, "clean")
-	cmd.Env = os.Environ()
-	if runtime.GOOS == "linux" {
-		cmd.Env = append(cmd.Env, "TERM=xterm")
-	}
-	cmd.Dir = r.SourceDirectory
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	cmd.Stderr = cmd.Stdout
-
-	err = cmd.Start()
-	if err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	merged := io.MultiReader(stdout)
-	scanner := bufio.NewScanner(merged)
-	for scanner.Scan() {
-		c.String(http.StatusOK, scanner.Text())
-		c.Response().Flush()
-	}
-
-	err = cmd.Wait()
-	if err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	c.Response().Flush()
-
-	return nil
-}
-
-type CancelBuildContext struct {
-	SourceDirectory string `json:"source_directory"`
-	BuildTool       string `json:"build_tool"`
-}
-
-func (a *Controller) buildCancel(c echo.Context) error {
-	r := new(CancelBuildContext)
-	if err := c.Bind(r); err != nil {
-		return c.String(http.StatusBadRequest, err.Error())
-	}
-
-	c.Response().WriteHeader(http.StatusOK)
-
-	killProcs := []string{filepath.Base(r.BuildTool), "ccache"}
-	for _, proc := range killProcs {
-		cmd := exec.Command("pkill", "-9", proc)
-		cmd.Env = os.Environ()
-		cmd.Dir = r.SourceDirectory
-		stdout, err := cmd.StdoutPipe()
-		if err != nil {
-			return c.String(http.StatusBadRequest, err.Error())
-		}
-
-		cmd.Stderr = cmd.Stdout
-		err = cmd.Start()
-		if err != nil {
-			return c.String(http.StatusBadRequest, err.Error())
-		}
-
-		merged := io.MultiReader(stdout)
-		scanner := bufio.NewScanner(merged)
-		for scanner.Scan() {
-			c.String(http.StatusOK, scanner.Text())
-			c.Response().Flush()
-		}
-
-		err = cmd.Wait()
-		if err != nil {
-			return c.String(http.StatusBadRequest, err.Error())
-		}
-	}
-
-	c.Response().Flush()
-
-	return nil
-}
-
-// list branches
-// git fetch origin && git branch -a
-// checkout branch
-// cd %s && git fetch origin && git checkout -f %s && git pull
-// current branch
-// cd %s && git rev-parse --abbrev-ref HEAD
-
-func (a *Controller) getBuildBranches(c echo.Context) error {
-	var dirname string
-	s := a.settings.GetSetting("BUILD_LOCATION")
-	if s.ID != 0 {
-		dirname = s.Value
-	}
-
-	cmd := exec.Command("git", "fetch", "origin")
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	output, err := cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	cmd = exec.Command("git", "branch", "-a")
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	output, err = cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	branchesRaw := strings.Split(string(output), "\n")
-	branches := []string{}
-
-	for _, s := range branchesRaw {
-		branch := strings.TrimSpace(s)
-		if len(branch) == 0 {
-			continue
-		}
-		if strings.Contains(branch, " -> ") {
-			continue
-		}
-		branch = strings.ReplaceAll(branch, "* ", "")
-
-		branches = append(branches, branch)
-	}
-
-	return c.JSON(
-		http.StatusOK,
-		branches,
-	)
-}
-
-func (a *Controller) setBuildBranch(c echo.Context) error {
-	var dirname string
-	s := a.settings.GetSetting("BUILD_LOCATION")
-	if s.ID != 0 {
-		dirname = s.Value
-	}
-
-	cmd := exec.Command("git", "fetch", "origin")
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	output, err := cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	cmd = exec.Command("git", "checkout", "-f", c.Param("branch"))
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	_, err = cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	cmd = exec.Command("git", "pull")
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	output, err = cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{"branch": strings.TrimSpace(string(output))},
-	)
-}
-
-func (a *Controller) getBuildCurrentBranch(c echo.Context) error {
-	var dirname string
-	s := a.settings.GetSetting("BUILD_LOCATION")
-	if s.ID != 0 {
-		dirname = s.Value
-	}
-
-	cmd := exec.Command("git", "fetch", "origin")
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	output, err := cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	cmd = exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
-	cmd.Dir = dirname
-	cmd.Stderr = cmd.Stdout
-	output, err = cmd.Output()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
-	}
-
-	return c.JSON(
-		http.StatusOK,
-		strings.TrimSpace(string(output)),
-	)
 }
 
 type DashboardStatsResponse struct {

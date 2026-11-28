@@ -108,22 +108,6 @@ watch-be: ##@dev-watch Runs backend watcher
 # seed
 #----------------------
 
-seed-peq-database: ##@seed
-	$(COMPOSE_COMMAND) up -d workspace
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c "curl http://db.projecteq.net/api/v1/dump/latest -o /tmp/db.zip"
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c "unzip -o /tmp/db.zip -d /tmp/db/"
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c "mysql -h mysql -u${MYSQL_USERNAME} -p${MYSQL_PASSWORD} ${MYSQL_EQEMU_DATABASE} -e 'DROP DATABASE ${MYSQL_EQEMU_DATABASE}; CREATE DATABASE ${MYSQL_EQEMU_DATABASE};'"
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c "cd /tmp/db/peq-dump/ && mysql -h mysql -u${MYSQL_USERNAME} -p${MYSQL_PASSWORD} ${MYSQL_EQEMU_DATABASE} < ./create_all_tables.sql"
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c "rm -rf /tmp/db/"
-
-# This needs to get cleaned up later
-seed-peq-database-prod: ##@seed
-	$(COMPOSE_COMMAND) exec prod bash -c "curl http://db.projecteq.net/api/v1/dump/latest -o /tmp/db.zip"
-	$(COMPOSE_COMMAND) exec prod bash -c "unzip -o /tmp/db.zip -d /tmp/db/"
-	$(COMPOSE_COMMAND) exec prod bash -c "mysql -h mysql -u${MYSQL_USERNAME} -p${MYSQL_PASSWORD} ${MYSQL_EQEMU_DATABASE} -e 'DROP DATABASE ${MYSQL_EQEMU_DATABASE}; CREATE DATABASE ${MYSQL_EQEMU_DATABASE};'"
-	$(COMPOSE_COMMAND) exec prod bash -c "cd /tmp/db/peq-dump/ && mysql -h mysql -u${MYSQL_USERNAME} -p${MYSQL_PASSWORD} ${MYSQL_EQEMU_DATABASE} < ./create_all_tables.sql"
-	$(COMPOSE_COMMAND) exec prod bash -c "rm -rf /tmp/db/"
-
 seed-spire-tables: ##@seed
 	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c "go run main.go spire:migrate"
 
@@ -158,32 +142,11 @@ generate-swagger: ##@generate Generate swagger docs (Run in workspace container)
 # install
 #----------------------
 
-build: ##@install Build
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) build
+build: ##@build Build Spire and its embedded UI in the sr-stack builder
+	./scripts/build-release.sh
 
-publish: ##@images
-	docker push akkadius/spire:go-workspace
-	docker tag akkadius/spire:go-workspace akkadius/spire:go-workspace-v12
-	docker push akkadius/spire:go-workspace-v12
-
-install: ##@install Runs installer
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) build
-	make mysql-init
-	make seed-peq-database
-	make seed-spire-tables
-	make install-assets
-	@./scripts/banner.sh "Environment Initialized!"
-	@cat ./scripts/install-message.txt
-
-install-assets: ##@install Installs assets
-	@./scripts/banner.sh "Initializing eq-asset-preview assets..."
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c 'curl --compressed -o /tmp/assets.zip -L https://github.com/Akkadius/eq-asset-preview/archive/refs/heads/master.zip'
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c 'unzip -o /tmp/assets.zip -d /tmp/assets'
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c 'cp -R /tmp/assets/eq-asset-preview-master/ ./frontend/public/'
-
-install-frontend: ##@install Install and initialize frontend packages
-	cp frontend/.env.example frontend/.env
-	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec workspace bash -c 'cd frontend && npm install'
+install-frontend: ##@build Install the locked frontend dependencies from local archives
+	./scripts/install-frontend-deps.sh
 
 #----------------------
 # mysql
@@ -204,40 +167,3 @@ mysql-init: ##@mysql Initialize database
 
 init-strip-mysql-remote-root: ##@mysql Strips MySQL remote root user
 	$(DRUNPREFIX) $(COMPOSE_COMMAND) exec mysql bash -c "mysql -uroot -p${MYSQL_ROOT_PASSWORD} -h localhost -e \"delete from mysql.user where User = 'root' and Host = '%'; FLUSH PRIVILEGES\""
-
-#----------------------
-# build
-#----------------------
-
-build-assets: ##@build Builds static assets before packing into binary
-	curl --compressed -o /tmp/assets.zip -L https://github.com/Akkadius/eq-asset-preview/archive/refs/heads/master.zip
-	unzip -qq -o /tmp/assets.zip -d /tmp/assets
-	cp -R /tmp/assets/eq-asset-preview-master/ ./frontend/public/
-
-strip-extra-assets: ##@build Strips extra assets not needed to packet into binary
-	rm -rf frontend/public/eq-asset-preview-master/assets/npc_models
-	rm -rf frontend/public/eq-asset-preview-master/assets/objects
-	rm -rf frontend/public/eq-asset-preview-master/assets/item_icons
-
-build-frontend: ##@build Builds frontend to be packed into binary
-	cd frontend && npm install && npm run build
-
-build-binary: ##@build Build and packs release binary
-	packr clean
-	packr --compress
-	GOOS=linux GOARCH=amd64 go build -o spire-linux-amd64
-	go install github.com/tc-hib/go-winres@latest
-	go-winres make
-	GOOS=windows GOARCH=amd64 go build -o spire-windows-amd64.exe
-	zip spire-linux-amd64.zip spire-linux-amd64
-	zip spire-windows-amd64.exe.zip spire-windows-amd64.exe
-
-release-binary: ##@build Releases binary
-	gh-release --assets=spire-linux-amd64.zip,spire-windows-amd64.exe.zip,eqemu-server-installer-linux-amd64,eqemu-server-installer-windows-amd64.exe -y
-
-build-installer-binary: ##@build Builds installer binary
-	GOOS=linux GOARCH=amd64 go build -o eqemu-server-installer-linux-amd64 ./cmd/installer/
-	go install github.com/tc-hib/go-winres@latest
-	go-winres make --arch amd64 --in ./cmd/installer/winres.json --out ./cmd/installer/
-	mv cmd/installer/_windows_amd64.syso cmd/installer/rsrc_windows_amd64.syso
-	GOOS=windows GOARCH=amd64 go build -o eqemu-server-installer-windows-amd64.exe ./cmd/installer/

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <eq-window title="Crash Logs" v-if="loaded">
+    <eq-window title="Crash Logs">
 
       <div
         class="row justify-content-center"
@@ -19,7 +19,7 @@
         </div>
       </div>
 
-      <div class="form-group col-md-12 mb-0 p-0">
+      <div v-if="loaded" class="form-group col-md-12 mb-0 p-0">
         <label class="form-label">Crash Logs Webhook</label>
         <small class="d-block text-muted">
           When a process crash occurs, Spire will send crash logs to this webhook
@@ -29,10 +29,10 @@
           type="text"
           class="form-control mt-3"
           placeholder="https://discord.com/api/webhooks/xxx/xxx"
-          v-model="serverConfig['web-admin'].discord.crash_log_webhook"
+          v-model="inputs[webhookField]" :disabled="saving"
         />
 
-        <button type="submit" class="btn btn-sm mt-3 btn-dark ml-auto" @click="submitServerConfig()">
+        <button type="submit" class="btn btn-sm mt-3 btn-dark ml-auto" :disabled="saving" @click="submitServerConfig()">
           <i class="fe fe-save"></i>
           Save
         </button>
@@ -45,13 +45,16 @@
 <script>
 import EqWindow        from "@/components/eq-ui/EQWindow.vue";
 import InfoErrorBanner from "@/components/InfoErrorBanner.vue";
-import {SpireApi}      from "@/app/api/spire-api";
+import {loadGameFields, fieldInputs, saveGameFields, configSaveError} from "@/app/api/game-config";
 
 export default {
   components: { InfoErrorBanner, EqWindow },
   data() {
     return {
-      serverConfig: {},
+      original: {},
+      inputs: {},
+      webhookField: "web-admin.discord.crash_log_webhook",
+      saving: false,
       loaded: false,
 
       // notification / errors
@@ -61,46 +64,27 @@ export default {
   },
   async created() {
     try {
-      const r = await SpireApi.v1().get('admin/serverconfig')
-      if (r.status === 200) {
-        this.serverConfig = r.data
-      }
-    } catch (e) {
-      // error notify
-      if (e.response && e.response.data && e.response.data.error) {
-        this.error = e.response.data.error
-      }
+      this.original = await loadGameFields("discord")
+      this.inputs = fieldInputs(this.original)
+      this.loaded = true
+    } catch (error) {
+      this.error = error.response?.data?.error || "Could not load the crash webhook."
     }
-
-    if (!this.serverConfig.server) return
-    if (!this.serverConfig['web-admin']) {
-      this.$set(this.serverConfig, 'web-admin', {})
-    }
-    if (!this.serverConfig['web-admin'].discord) {
-      this.serverConfig['web-admin'].discord = {};
-      if (!this.serverConfig['web-admin'].discord.crash_log_webhook) {
-        this.serverConfig['web-admin'].discord.crash_log_webhook = "";
-      }
-    }
-
-    this.loaded = true
   },
   methods: {
-
-    submitServerConfig: async function () {
-
+    async submitServerConfig() {
+      if (this.saving) return
+      this.saving = true
+      this.error = this.notification = ""
       try {
-        const r = await SpireApi.v1().post('admin/serverconfig', this.serverConfig)
-        if (r.status === 200) {
-          this.notification = "Saved crash webhook!"
-        }
-      } catch (e) {
-        // error notify
-        if (e.response && e.response.data && e.response.data.error) {
-          this.error = e.response.data.error
-        }
+        const { saved, changes } = await saveGameFields(this.original, this.inputs)
+        this.original = saved
+        this.notification = changes.length ? "Crash webhook saved." : "No changes to save."
+      } catch (error) {
+        this.error = configSaveError(error)
+      } finally {
+        this.saving = false
       }
-
     }
   }
 }

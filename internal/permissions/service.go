@@ -52,13 +52,6 @@ func (s *Service) RegisterManualResources() map[string][]string {
 		// admin server
 		"Server Configuration":    {"admin/serverconfig", "admin/questconfig"},
 		"Server System Resources": {"admin/system", "eqemuserver/system-all", "eqemuserver/get-websocket-auth"},
-		"Server Update / Build": {
-			"eqemuserver/build",
-			"eqemuserver/install-release",
-			"eqemuserver/get-build-info",
-			"eqemuserver/update-type",
-			"eqemuserver/version",
-		},
 		"Server Players Online":    {"eqemuserver/client-list"},
 		"Server Dashboard Stats":   {"eqemuserver/dashboard-stats"},
 		"Server File Logs":         {"eqemuserver/log"},
@@ -248,8 +241,6 @@ func (s *Service) GetResources(routes []*echo.Route) []Resource {
 	// crud routes have at least 4 routes per resource
 	for resource, _ := range resources {
 		//pp.Println(resource, resourceRouteCount[resource])
-
-		// contains([]string{"Quest-Api", "Changelog", "Analytics", "App", "Query"}, resource)
 
 		if resourceRouteCount[resource] != 5 {
 			if s.debug >= 3 {

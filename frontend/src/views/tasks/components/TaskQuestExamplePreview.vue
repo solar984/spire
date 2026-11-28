@@ -36,11 +36,6 @@
           </div>
         </div>
 
-        <div class="mt-3">
-          To see more Task methods, events, examples, see
-          <router-link to="/quest-api-explorer?lang=perl&q=task">here</router-link>
-        </div>
-
       </eq-tab>
       <eq-tab name="Lua">
 
@@ -70,11 +65,6 @@
             </button>
             <span style="color: rgb(156, 220, 254);">client:</span>TaskSelector({{ buildLuaAssignTaskTable() }});
           </div>
-        </div>
-
-        <div class="mt-3">
-          To see more Task methods, events, examples, see
-          <router-link to="/quest-api-explorer?lang=lua&q=task">here</router-link>
         </div>
 
       </eq-tab>

@@ -82,8 +82,8 @@
 
           <ul class="navbar-nav mb-md-3" v-if="isInAdmin()">
             <li class="nav-item" >
-              <router-link class="nav-link" :to="ROUTE.HOME" exact>
-                <i class="ra ra-relic-blade mr-1"></i> Editing Tools Home
+              <router-link class="nav-link" to="/calculators" exact>
+                <i class="ra ra-cog mr-1"></i> Calculators
               </router-link>
             </li>
           </ul>
@@ -113,12 +113,6 @@
             </li>
 
             <nav-section-component :config="npcNav"/>
-
-            <li class="nav-item">
-              <router-link class="nav-link " to="/quest-api-explorer">
-                <i class="ra ra-compass mr-1"></i> Quest API Explorer
-              </router-link>
-            </li>
 
             <li class="nav-item">
               <router-link class="nav-link " to="/sage">
@@ -194,24 +188,6 @@
         </h6>
 
         <ul class="navbar-nav mb-md-3">
-          <li class="nav-item" v-if="hasUpdate">
-            <a
-              href="#"
-              style="color: yellow"
-              class="nav-link pulsate-highlight-white"
-              data-toggle="modal"
-              @click="checkForSpireUpdate()"
-            >
-              <i class="fe fe-check-circle mr-2"></i>
-              Spire Update Available
-            </a>
-          </li>
-          <li class="nav-item" v-if="!hasUpdate">
-            <a href="#" class="nav-link" data-toggle="modal" @click="checkForSpireUpdate()">
-              <i class="fe fe-check-circle mr-2"></i>
-              Spire Update Check
-            </a>
-          </li>
           <li class="nav-item">
             <a href="#" class="nav-link" data-toggle="modal" @click="openSearch()">
               <i class="fe fe-search mr-2"></i>
@@ -282,25 +258,12 @@ import {AppEnv}               from "@/app/env/app-env";
 import {Navbar}               from "@/app/navbar";
 import DbConnectionStatusPill from "@/components/DbConnectionStatusPill";
 import {SpireApi}             from "@/app/api/spire-api";
-import {LocalSettings}        from "@/app/local-settings/localsettings";
-import semver                 from "semver";
 
 export default {
   computed: {
     ROUTE() {
       return ROUTE
     },
-    hasUpdate() {
-      if (!this.latestAppVersion) {
-        return false
-      }
-
-      if (!this.appVersion) {
-        return false
-      }
-
-      return semver.gt(this.latestAppVersion, this.appVersion)
-    }
   },
   components: { DbConnectionStatusPill, NavSectionComponent, NavbarDropdownMenu, NavbarUserSettingsCog },
   data() {
@@ -314,7 +277,6 @@ export default {
       hideNavbar: false,
       appEnv: AppEnv.getEnv(),
       appVersion: AppEnv.getVersion(),
-      latestAppVersion: LocalSettings.getLatestUpdateVersion(),
       appFeatures: AppEnv.getFeatures(),
       botNav: {
         label: "Bots",
@@ -439,7 +401,6 @@ export default {
           routePrefixMatch: "admin/tools/player",
           to: ROUTE.ADMIN_RELOAD
         },
-        { label: "Server Update", labelIcon: "fa fa-upload mr-1", to: ROUTE.ADMIN_SERVER_UPDATE },
 
       ],
       viewerNav: {
@@ -542,18 +503,9 @@ export default {
     this.setSidebarStyle()
 
     this.parseNinjaKeys()
-
-    setTimeout(() => {
-      this.latestAppVersion = LocalSettings.getLatestUpdateVersion()
-      this.$forceUpdate()
-    }, 1000)
   },
 
   methods: {
-
-    updateSpire() {
-      this.$bvModal.show('app-update-modal')
-    },
 
     openSearch() {
       const ninja = document.querySelector('ninja-keys')
@@ -632,9 +584,6 @@ export default {
         { name: "Tasks", route: ROUTE.TASKS },
         { name: "Items", route: ROUTE.ITEMS_LIST },
         { name: "Spells", route: ROUTE.SPELLS_LIST },
-        { name: "[Quest API] Explorer", route: ROUTE.QUEST_API_EXPLORER },
-        { name: "[Quest API] Explorer (Perl)", route: `${ROUTE.QUEST_API_EXPLORER}?lang=perl` },
-        { name: "[Quest API] Explorer (Lua)", route: `${ROUTE.QUEST_API_EXPLORER}?lang=lua` },
         { name: "Zones", route: ROUTE.ZONES },
       ]
 
@@ -744,9 +693,6 @@ export default {
         sidebar.classList.remove("show");
       }
     },
-    checkForSpireUpdate() {
-      EventBus.$emit("CHECK_SPIRE_UPDATE", true)
-    }
   },
   watch: {
     $route(to, from) {

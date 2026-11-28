@@ -5,17 +5,7 @@ import (
 	"github.com/Akkadius/spire/internal/models"
 )
 
-const (
-	SettingAuthEnabled   = "AUTH_ENABLED"
-	SettingUpdateType    = "SERVER_UPDATE_TYPE"
-	SettingBuildLocation = "BUILD_LOCATION"
-	SettingBuildCores    = "BUILD_CORES"
-)
-
-const (
-	UpdateTypeRelease      = "release"
-	UpdateTypeSelfCompiled = "self-compiled"
-)
+const SettingAuthEnabled = "AUTH_ENABLED"
 
 type Settings struct {
 	connections *database.Connections

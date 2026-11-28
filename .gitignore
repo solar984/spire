@@ -9,7 +9,6 @@ quests/
 .DS_Store
 internal/generators/config/database-schema-reference.yml
 
-docs-quest-api
 public/
 spire*.exe
 spire.exe~
@@ -23,7 +22,6 @@ spire-linux-amd64
 spire-windows-amd64.exe
 spire-linux-amd64.zip
 spire-windows-amd64.exe.zip
-spire.old
 
 *.sql
 dbstr.txt
@@ -38,8 +36,6 @@ spire_config.json
 data/eqtraders/item-lookup-cache.gob
 data/eqtraders/recipes.json
 cpu.prof
-eqemu-server-installer-linux-amd64
-eqemu-server-installer-windows-amd64.exe
 
 *.old
 

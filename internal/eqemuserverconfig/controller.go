@@ -3,11 +3,13 @@ package eqemuserverconfig
 import (
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"strings"
+
 	"github.com/Akkadius/spire/internal/http/routes"
 	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/labstack/echo/v4"
-	"net/http"
-	"strings"
 )
 
 type Controller struct {
@@ -25,6 +27,7 @@ func NewController(
 func (a *Controller) Routes() []*routes.Route {
 	return []*routes.Route{
 		routes.RegisterRoute(http.MethodGet, "admin/serverconfig", a.get, nil),
+		routes.RegisterRoute(http.MethodGet, "admin/serverconfig/fields", a.fields, nil),
 		routes.RegisterRoute(http.MethodPost, "admin/serverconfig", a.save, nil),
 		routes.RegisterRoute(http.MethodGet, "admin/launcherconfig", a.getLauncherConfig, nil),
 		routes.RegisterRoute(http.MethodPost, "admin/launcherconfig", a.saveLauncherConfig, nil),
@@ -34,31 +37,45 @@ func (a *Controller) Routes() []*routes.Route {
 }
 
 func (a *Controller) get(c echo.Context) error {
-	cfg, _ := a.serverconfig.Get()
+	cfg, err := a.serverconfig.Get()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
+	}
 	return c.JSON(http.StatusOK, cfg)
 }
 
+func (a *Controller) fields(c echo.Context) error {
+	section := c.QueryParam("section")
+	if section != "" && section != "discord" {
+		return c.JSON(http.StatusBadRequest, echo.Map{"error": "Unknown config editor section"})
+	}
+	values, err := a.serverconfig.editableValues(section == "discord")
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
+	}
+	return c.JSON(http.StatusOK, values)
+}
+
 func (a *Controller) save(c echo.Context) error {
-	var config EQEmuConfigJson
-	err := c.Bind(&config)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, "Failed to bind config")
+	var form struct {
+		Changes []Change `json:"changes"`
 	}
-
-	if len(config.Server.World.Longname) == 0 {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "Configuration long name is empty!"})
+	d := json.NewDecoder(c.Request().Body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(&form); err != nil || form.Changes == nil || d.Decode(new(json.RawMessage)) != io.EOF {
+		return c.JSON(http.StatusBadRequest, echo.Map{"error": "Expected a changes array containing explicit field edits"})
 	}
-
-	if len(config.Server.World.Shortname) == 0 {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "Configuration short name is empty!"})
+	if err := a.serverconfig.Apply(form.Changes); err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, errInvalidChange) {
+			status = http.StatusBadRequest
+		}
+		if errors.Is(err, errConflict) {
+			status = http.StatusConflict
+		}
+		return c.JSON(status, echo.Map{"error": err.Error()})
 	}
-
-	err = a.serverconfig.Save(config)
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, err.Error())
-	}
-
-	return c.JSON(http.StatusOK, config)
+	return c.NoContent(http.StatusNoContent)
 }
 
 // Keep the launcher's existing HTTP field names for the UI and other clients.

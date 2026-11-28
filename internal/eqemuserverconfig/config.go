@@ -2,11 +2,9 @@ package eqemuserverconfig
 
 import (
 	"encoding/json"
-	"github.com/Akkadius/spire/internal/configfile"
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 )
@@ -171,8 +169,7 @@ type EQEmuConfigJson struct {
 	WebAdmin       json.RawMessage `json:"web-admin,omitempty"`
 	LegacyWebAdmin WebAdminConfig  `json:"-"`
 	Spire          struct {
-		HttpPort           int  `json:"http_port,omitempty"`
-		DisableAutoUpdates bool `json:"disable_auto_updates,omitempty"` // disable auto updates
+		HttpPort int `json:"http_port,omitempty"`
 	} `json:"spire,omitempty"`
 }
 
@@ -213,35 +210,4 @@ func (e *Config) Get() (EQEmuConfigJson, error) {
 func (e *Config) Exists() bool {
 	info, err := os.Stat(e.pathmgmt.GetEQEmuServerConfigFilePath())
 	return err == nil && info.Mode().IsRegular()
-}
-
-// Save will save the config to the eqemu_config.json file
-func (e *Config) Save(c EQEmuConfigJson) error {
-	file, err := json.MarshalIndent(c, "", " ")
-	if err != nil {
-		return err
-	}
-
-	path := e.pathmgmt.GetEQEmuServerConfigFilePath()
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	// The legacy full editor also participates in the lock used by targeted edits.
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	} else if !os.IsNotExist(err) {
-		return err
-	}
-	lock, err := configfile.LockDir(filepath.Dir(path))
-	if err != nil {
-		return err
-	}
-	defer lock.Close()
-	err = os.WriteFile(path, file, 0755)
-	if err != nil {
-		return err
-	}
-
-	e.cachedConfig = nil
-
-	return nil
 }

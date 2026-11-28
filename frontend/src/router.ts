@@ -57,9 +57,8 @@ const router = new Router({
       component: () => import('./components/layout/MainLayout.vue'),
       children: [
         {
-          path: '/',
-          component: () => import('./views/Home.vue'),
-          meta: {title: "Home"},
+          path: '',
+          redirect: ROUTE.ADMIN_ROOT,
         },
         {
           path: ROUTE.RACE_VIEWER,
@@ -167,11 +166,6 @@ const router = new Router({
           meta: {title: "Release"},
         },
         {
-          path: ROUTE.CHANGELOG,
-          component: () => import('./views/server-developer/Changelog.vue'),
-          meta: {title: "Changelog"},
-        },
-        {
           path: ROUTE.MERCHANTS,
           component: () => import('./views/merchants/Merchants.vue'),
           meta: {title: "Merchants"},
@@ -227,11 +221,6 @@ const router = new Router({
           meta: {title: "Audit Log"},
         },
         {
-          path: ROUTE.QUEST_API_EXPLORER,
-          component: () => import('./views/quest-api-explorer/QuestApiExplorer.vue'),
-          meta: {title: "Quest API Explorer"},
-        },
-        {
           path: ROUTE.SAGE,
           component: () => import('./views/sage/Sage.vue'),
           meta: {title: "Sage"},
@@ -270,7 +259,7 @@ const router = new Router({
       component: () => import('./views/admin/layout/AdminLayout.vue'),
       children: [
         {
-          path: '/',
+          path: '',
           component: () => import('./views/admin/Dashboard.vue'),
           meta: {title: "Dashboard"},
         },
@@ -353,11 +342,6 @@ const router = new Router({
           meta: {title: "Manual Backups"},
         },
         {
-          path: ROUTE.ADMIN_SERVER_UPDATE,
-          component: () => import('./views/admin/server-update/ServerUpdate.vue'),
-          meta: {title: "Server Update"},
-        },
-        {
           path: ROUTE.ADMIN_CLIENT_FILE_DOWNLOADS,
           component: () => import('./views/admin/tools/ClientAssets.vue'),
           meta: {title: "Client Asset Management"},
@@ -384,17 +368,6 @@ const router = new Router({
     {
       path: '/break/',
       component: () => import('./views/Break.vue')
-    },
-    {
-      path: '/docs',
-      component: () => import('./components/layout/docs/DocLayout.vue'),
-      children: [
-        {
-          path: '/doc/:doc*',
-          component: () => import('./views/Doc.vue'),
-          meta: {title: "Doc"},
-        },
-      ]
     },
     {
       path: '/logout',

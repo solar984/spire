@@ -6,7 +6,6 @@ import (
 	"github.com/Akkadius/spire/boot"
 	"github.com/Akkadius/spire/internal/console"
 	"github.com/Akkadius/spire/internal/env"
-	"github.com/Akkadius/spire/internal/updater"
 	"github.com/henvic/httpretty"
 	"log"
 	"net/http"
@@ -25,17 +24,6 @@ func main() {
 
 	registerHttpLogging()
 
-	// self update service
-	if len(os.Args) == 1 {
-		u, err := updater.NewUpdater(packageJson)
-		if err != nil {
-			Fatal(err)
-		}
-		if u.CheckForUpdates(true) {
-			os.Exit(0)
-		}
-	}
-
 	// default
 	_ = os.Setenv("APP_ENV", "local")
 
@@ -50,8 +38,7 @@ func main() {
 		Fatal(err)
 	}
 
-	// load embedded resources
-	loadEmbedded(&app)
+	app.Cache().Set("packageJson", packageJson, -1)
 
 	// ran via executable on desktop
 	if len(os.Args) == 1 {
@@ -76,18 +63,8 @@ func Fatal(err error) {
 	os.Exit(1)
 }
 
-var (
-	//go:embed CHANGELOG.md
-	changelog string
-	//go:embed package.json
-	packageJson []byte
-)
-
-func loadEmbedded(app *boot.App) {
-	// load embedded files into cache
-	app.Cache().Set("changelog", changelog, -1)
-	app.Cache().Set("packageJson", packageJson, -1)
-}
+//go:embed package.json
+var packageJson []byte
 
 func registerHttpLogging() {
 	if len(os.Getenv("HTTP_DEBUG")) > 0 {

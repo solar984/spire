@@ -8,7 +8,6 @@ import (
 	"github.com/Akkadius/spire/internal/backup"
 	"github.com/Akkadius/spire/internal/clientfiles"
 	"github.com/Akkadius/spire/internal/eqemuanalytics"
-	"github.com/Akkadius/spire/internal/eqemuchangelog"
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	apphttp "github.com/Akkadius/spire/internal/http"
@@ -19,7 +18,6 @@ import (
 	"github.com/Akkadius/spire/internal/models"
 	"github.com/Akkadius/spire/internal/permissions"
 	"github.com/Akkadius/spire/internal/query"
-	"github.com/Akkadius/spire/internal/questapi"
 	"github.com/Akkadius/spire/internal/spire"
 	"github.com/Akkadius/spire/internal/system"
 	"github.com/Akkadius/spire/internal/user"
@@ -43,12 +41,10 @@ var httpSet = wire.NewSet(
 	controllers.NewConnectionsController,
 	user.NewMeController,
 	auth.NewController,
-	questapi.NewController,
 	app.NewController,
 	query.NewController,
 	eqemuanalytics.NewController,
 	eqemuanalytics.NewAuthedController,
-	eqemuchangelog.NewController,
 	clientfiles.NewController,
 	assets.NewController,
 	permissions.NewController,
@@ -178,14 +174,12 @@ func provideControllers(
 	me *user.MeController,
 	analytics *analytics.Controller,
 	connections *controllers.ConnectionsController,
-	quest *questapi.Controller,
 	app *app.Controller,
 	query *query.Controller,
 	clientFilesController *clientfiles.Controller,
 	staticMaps *staticmaps.StaticMapController,
 	analyticsController *eqemuanalytics.Controller,
 	authedAnalyticsController *eqemuanalytics.AuthedController,
-	changelogController *eqemuchangelog.Controller,
 	assetsController *assets.Controller,
 	permissionsController *permissions.Controller,
 	usersController *user.Controller,
@@ -222,11 +216,9 @@ func provideControllers(
 			authedAnalyticsController,
 		},
 		v1controllersNoAuth: []routes.Controller{
-			quest,
 			app,
 			staticMaps,
 			assetsController,
-			changelogController,
 			eqemuserverPublicController,
 			modelController,
 		},

@@ -2,20 +2,17 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"github.com/Akkadius/spire/internal/database"
 	"github.com/Akkadius/spire/internal/env"
 	"github.com/Akkadius/spire/internal/http/routes"
 	"github.com/Akkadius/spire/internal/models"
 	"github.com/Akkadius/spire/internal/spire"
-	"github.com/Akkadius/spire/internal/updater"
 	"github.com/Akkadius/spire/internal/user"
 	"github.com/labstack/echo/v4"
 	gocache "github.com/patrickmn/go-cache"
 	"net/http"
 	"os"
 	"runtime"
-	"time"
 )
 
 // Controller is the controller for the app
@@ -49,16 +46,9 @@ func (d *Controller) Routes() []*routes.Route {
 	return []*routes.Route{
 		routes.RegisterRoute(http.MethodGet, "app/onboarding-info", d.getOnboardingInfo, nil),
 		routes.RegisterRoute(http.MethodPost, "app/onboard-initialize", d.initializeApp, nil),
-		routes.RegisterRoute(http.MethodGet, "app/changelog", d.changelog, nil),
 		routes.RegisterRoute(http.MethodGet, "app/env", d.env, nil),
-		routes.RegisterRoute(http.MethodPost, "app/update", d.update, nil),
 		routes.RegisterRoute(http.MethodPost, "app/sync", d.sync, nil),
 	}
-}
-
-func (d *Controller) changelog(c echo.Context) error {
-	changelog, _ := d.cache.Get("changelog")
-	return c.JSON(200, echo.Map{"data": changelog})
 }
 
 type Features struct {
@@ -151,32 +141,6 @@ func (d *Controller) initializeApp(c echo.Context) error {
 func (d *Controller) sync(c echo.Context) error {
 	d.spireinit.Init()
 	d.db.PurgeDatabaseConnections()
-
-	return c.JSON(http.StatusOK, echo.Map{"data": "Ok"})
-}
-
-// spire update
-func (d *Controller) update(c echo.Context) error {
-	if !env.IsAppEnvLocal() {
-		return c.JSON(http.StatusBadRequest, echo.Map{"error": "Cannot update in non-local environment"})
-	}
-
-	data, _ := d.cache.Get("packageJson")
-	pJson, ok := data.([]byte)
-	if ok {
-		u, err := updater.NewUpdater(pJson)
-		if err != nil {
-			return err
-		}
-		if u.CheckForUpdates(false) {
-			go func() {
-				fmt.Println("Automatically shutting down in 1 second...")
-				time.Sleep(1 * time.Second)
-				os.Exit(0)
-			}()
-			return c.JSON(http.StatusOK, echo.Map{"data": "Ok"})
-		}
-	}
 
 	return c.JSON(http.StatusOK, echo.Map{"data": "Ok"})
 }

@@ -17,17 +17,14 @@ import (
 )
 
 type Controller struct {
-	db       *database.Resolver
-	releases *Releases
+	db *database.Resolver
 }
 
 func NewController(
 	db *database.Resolver,
-	releases *Releases,
 ) *Controller {
 	return &Controller{
-		db:       db,
-		releases: releases,
+		db: db,
 	}
 }
 
@@ -53,7 +50,6 @@ func (a *Controller) Routes() []*routes.Route {
 		routes.RegisterRoute(http.MethodPost, "analytics/server-crash-report", a.serverCrashReport, []echo.MiddlewareFunc{v1AnalyticsRateLimit()}),
 		routes.RegisterRoute(http.MethodGet, "analytics/server-crash-reports", a.listServerCrashReports, nil),
 		routes.RegisterRoute(http.MethodGet, "analytics/server-crash-report/counts", a.getServerCrashReportCounts, nil),
-		routes.RegisterRoute(http.MethodGet, "analytics/releases", a.getReleases, nil),
 	}
 }
 
@@ -236,17 +232,5 @@ func (a *Controller) getServerCrashReportCounts(c echo.Context) error {
 			CrashReportCounts: counts,
 			UniqueCrashCounts: uniqueCounts,
 		},
-	)
-}
-
-func (a *Controller) getReleases(c echo.Context) error {
-	r, err := a.releases.getReleases()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, err.Error())
-	}
-
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{"data": r},
 	)
 }

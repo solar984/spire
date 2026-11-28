@@ -2,10 +2,10 @@
   <eq-window
     title="Server Configuration"
   >
+    <fieldset v-if="loaded" :disabled="saving">
     <eq-tabs
       :selected="tabSelected"
       @on-selected="tabSelected = $event; updateQueryState()"
-      v-if="Object.keys(config).length > 0"
     >
       <eq-tab
         class="fade-in"
@@ -17,13 +17,13 @@
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="form-label">Server Long Name</label>
-                <input type="text" class="form-control" v-model="config.server.world.longname"/>
+                <input type="text" class="form-control" v-model="inputs['server.world.longname']"/>
                 <small class="form-text text-muted mt-3">Displays on the Loginserver</small>
               </div>
 
               <div class="form-group col-md-6">
                 <label class="form-label">Server Short Name</label>
-                <input type="text" class="form-control" v-model="config.server.world.shortname"/>
+                <input type="text" class="form-control" v-model="inputs['server.world.shortname']"/>
                 <small class="form-text text-muted mt-3">Used in the client .ini configuration files</small>
               </div>
             </div>
@@ -34,7 +34,7 @@
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="form-label">Public Address</label>
-                <input type="text" class="form-control" v-model="config.server.world.address"/>
+                <input type="text" class="form-control" v-model="inputs['server.world.address']"/>
                 <small class="form-text mt-3 eq-alert">If your server is on the internet, you will need to specify your
                   public address. When on a LAN behind a NAT you will need both this and <b>localaddress</b> set
                 </small>
@@ -42,7 +42,7 @@
 
               <div class="form-group col-md-6">
                 <label class="form-label">Local Address</label>
-                <input type="text" class="form-control" v-model="config.server.world.localaddress"/>
+                <input type="text" class="form-control" v-model="inputs['server.world.localaddress']"/>
                 <small class="form-text mt-3 eq-alert">If you are on a LAN you will need this address set to the local
                   address of your host so that others on your network can properly be routed to your gameserver. Do not
                   use 127.0.0.1</small>
@@ -55,7 +55,7 @@
               <label class="form-label">Server Key</label>
 
               <div class="input-group">
-                <input type="text" class="form-control" v-model="config.server.world.key"/>
+                <input type="text" class="form-control" v-model="inputs['server.world.key']"/>
                 <span class="input-group-append">
               <button class="btn btn-light btn-sm" type="button" @click="generateRandomKey()"><i
                 class="fa fa-history pr-1"
@@ -79,7 +79,7 @@
               <div class="custom-control custom-checkbox checklist-control">
                 <input
                   class="custom-control-input" id="checklistOne" type="checkbox"
-                  v-model="config.server.world.telnet.enabled"
+                  v-model="inputs['server.world.telnet.enabled']" true-value="true" false-value="false"
                 />
                 <label class="custom-control-label" for="checklistOne"></label>
                 Telnet / Websockets Enabled
@@ -91,22 +91,22 @@
             </label>
 
             <div class="form-row">
-              <div class="form-group col-md-6" v-show="config.server.world.telnet.enabled">
+              <div class="form-group col-md-6" v-show="inputs['server.world.telnet.enabled'] === 'true'">
                 <label class="form-label">Telnet IP</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world.telnet.ip"
+                  v-model="inputs['server.world.telnet.ip']"
                 />
                 <small class="form-text text-muted mt-3">
                   IP address to listen to telnet on. (0.0.0.0) works in most scenarios
                 </small>
               </div>
 
-              <div class="form-group col-md-6" v-show="config.server.world.telnet.enabled">
+              <div class="form-group col-md-6" v-show="inputs['server.world.telnet.enabled'] === 'true'">
                 <label class="form-label">Telnet IP</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world.telnet.port"
+                  v-model="inputs['server.world.telnet.port']"
                 />
                 <small class="form-text text-muted mt-3">
                   Port for telnet to listen on. Keep this at 9000
@@ -122,7 +122,7 @@
                 <label class="form-label">IP</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world.tcp.ip"
+                  v-model="inputs['server.world.tcp.ip']"
                 />
                 <small class="form-text text-muted mt-3">IP address to world to listen on. (0.0.0.0) works in most
                   scenarios</small>
@@ -132,7 +132,7 @@
                 <label class="form-label">Port</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world.tcp.port"
+                  v-model="inputs['server.world.tcp.port']"
                 />
                 <small class="form-text text-muted mt-3">Port for world to listen on. Keep this at 9001</small>
               </div>
@@ -149,7 +149,7 @@
                 <label class="form-label">Loginserver Host</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world['loginserver' + i].host"
+                  v-model="inputs['server.world.loginserver' + i + '.host']"
                 />
                 <small class="form-text text-muted mt-3">Loginserver host your server is connecting to</small>
               </div>
@@ -158,7 +158,7 @@
                 <label class="form-label">Loginserver Port</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world['loginserver' + i].port"
+                  placeholder="5998" v-model="inputs['server.world.loginserver' + i + '.port']"
                 />
                 <small class="form-text text-muted mt-3">Loginserver port your server is connecting to (usually 5998)</small>
               </div>
@@ -167,7 +167,7 @@
                 <label class="form-label">Legacy Network Connection</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world['loginserver' + i].legacy"
+                  v-model="inputs['server.world.loginserver' + i + '.legacy']"
                 />
                 <small class="form-text text-muted mt-3">Used to determine if this is a legacy network connection</small>
               </div>
@@ -176,7 +176,7 @@
                 <label class="form-label">Loginserver Account</label>
                 <input
                   type="text" class="form-control"
-                  v-model="config.server.world['loginserver' + i].account"
+                  v-model="inputs['server.world.loginserver' + i + '.account']"
                 />
                 <small class="form-text text-muted mt-3">Used to authenticate your server as a registered server</small>
               </div>
@@ -186,7 +186,7 @@
                 <div class="input-group">
                   <input
                     :type="passwordFieldType" class="form-control"
-                    v-model="config.server.world['loginserver' + i].password"
+                    v-model="inputs['server.world.loginserver' + i + '.password']"
                   />
                   <span class="input-group-append">
                     <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()">
@@ -197,6 +197,9 @@
                 </div>
               </div>
             </div>
+            <button type="button" class="btn btn-sm btn-dark" @click="clearSection('server.world.loginserver' + i)">
+              Clear loginserver #{{ i }}
+            </button>
           </eq-tab>
 
 
@@ -207,7 +210,7 @@
         <div class="form-row">
           <div class="form-group col-md-4">
             <label class="form-label">Default Player Account Status</label>
-            <input type="text" class="form-control" v-model="config.server.zones.defaultstatus"/>
+            <input type="text" class="form-control" v-model="inputs['server.zones.defaultstatus']"/>
             <small class="form-text text-muted mt-3">This is the default status that new accounts are created
               with, this most likely should be 0
             </small>
@@ -216,19 +219,19 @@
           <div class="form-group col-md-4">
             <label class="form-label">Zone Port Range Start</label>
             <input
-              type="number" class="form-control" v-model="config.server.zones.ports.low"
-              min="7000" max="7500"
+              type="number" class="form-control" v-model="inputs['server.zones.ports.low']"
+              min="1" max="65535"
             />
-            <small class="form-text text-muted mt-3">Port range start for zone assignment (7000-7500)</small>
+            <small class="form-text text-muted mt-3">First port for zone assignment</small>
           </div>
 
           <div class="form-group col-md-4">
             <label class="form-label">Zone Port Range End</label>
             <input
-              type="number" class="form-control" v-model="config.server.zones.ports.high"
-              min="7000" max="7500"
+              type="number" class="form-control" v-model="inputs['server.zones.ports.high']"
+              min="1" max="65535"
             />
-            <small class="form-text text-muted mt-3">Port range start for zone assignment (7000-7500)</small>
+            <small class="form-text text-muted mt-3">Last port for zone assignment</small>
           </div>
         </div>
       </eq-tab>
@@ -245,13 +248,13 @@
             <label class="form-label">Host</label>
             <input
               type="text" class="form-control" placeholder="0.0.0.0"
-              v-model="config.server.ucs.host"
+              v-model="inputs['server.ucs.host']"
             />
           </div>
 
           <div class="form-group col-md-6">
             <label class="form-label">Port</label>
-            <input type="text" class="form-control" v-model="config.server.ucs.port"/>
+            <input type="text" class="form-control" v-model="inputs['server.ucs.port']"/>
           </div>
         </div>
       </eq-tab>
@@ -265,24 +268,24 @@
             <div class="form-row">
               <div class="form-group col-md-4">
                 <label class="form-label">Database Name</label>
-                <input type="text" class="form-control" v-model="config.server.database.db"/>
+                <input type="text" class="form-control" v-model="inputs['server.database.db']"/>
               </div>
 
               <div class="form-group col-md-4">
                 <label class="form-label">Database Host</label>
-                <input type="text" class="form-control" v-model="config.server.database.host"/>
+                <input type="text" class="form-control" v-model="inputs['server.database.host']"/>
               </div>
 
               <div class="form-group col-md-4">
                 <label class="form-label">Database Port</label>
-                <input type="text" class="form-control" v-model="config.server.database.port"/>
+                <input type="text" class="form-control" v-model="inputs['server.database.port']"/>
               </div>
             </div>
 
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="form-label">Database Username</label>
-                <input type="text" class="form-control" v-model="config.server.database.username"/>
+                <input type="text" class="form-control" v-model="inputs['server.database.username']"/>
               </div>
 
               <div class="form-group col-md-6">
@@ -291,7 +294,7 @@
                 <div class="input-group">
                   <input
                     :type="passwordFieldType" class="form-control"
-                    v-model="config.server.database.password"
+                    v-model="inputs['server.database.password']"
                   />
                   <span class="input-group-append">
                   <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()"><i
@@ -318,24 +321,24 @@
             <div class="form-row mt-3">
               <div class="form-group col-md-4">
                 <label class="form-label">Database Name</label>
-                <input type="text" class="form-control" v-model="config.server.content_database.db"/>
+                <input type="text" class="form-control" v-model="inputs['server.content_database.db']"/>
               </div>
 
               <div class="form-group col-md-4">
                 <label class="form-label">Database Host</label>
-                <input type="text" class="form-control" v-model="config.server.content_database.host"/>
+                <input type="text" class="form-control" v-model="inputs['server.content_database.host']"/>
               </div>
 
               <div class="form-group col-md-4">
                 <label class="form-label">Database Port</label>
-                <input type="text" class="form-control" v-model="config.server.content_database.port"/>
+                <input type="text" class="form-control" v-model="inputs['server.content_database.port']"/>
               </div>
             </div>
 
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="form-label">Database Username</label>
-                <input type="text" class="form-control" v-model="config.server.content_database.username"/>
+                <input type="text" class="form-control" v-model="inputs['server.content_database.username']"/>
               </div>
 
               <div class="form-group col-md-6">
@@ -344,7 +347,7 @@
                 <div class="input-group">
                   <input
                     :type="passwordFieldType" class="form-control"
-                    v-model="config.server.content_database.password"
+                    v-model="inputs['server.content_database.password']"
                   />
                   <span class="input-group-append">
                   <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()"><i
@@ -357,6 +360,9 @@
               </div>
             </div>
 
+            <button type="button" class="btn btn-sm btn-dark" @click="clearSection('server.content_database')">
+              Clear content database
+            </button>
           </eq-tab>
           <eq-tab name="Logs">
 
@@ -368,24 +374,24 @@
             <div class="form-row mt-3">
               <div class="form-group col-md-4">
                 <label class="form-label">Database Name</label>
-                <input type="text" class="form-control" v-model="config.server.qsdatabase.db"/>
+                <input type="text" class="form-control" v-model="inputs['server.qsdatabase.db']"/>
               </div>
 
               <div class="form-group col-md-4">
                 <label class="form-label">Database Host</label>
-                <input type="text" class="form-control" v-model="config.server.qsdatabase.host"/>
+                <input type="text" class="form-control" v-model="inputs['server.qsdatabase.host']"/>
               </div>
 
               <div class="form-group col-md-4">
                 <label class="form-label">Database Port</label>
-                <input type="text" class="form-control" v-model="config.server.qsdatabase.port"/>
+                <input type="text" class="form-control" v-model="inputs['server.qsdatabase.port']"/>
               </div>
             </div>
 
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="form-label">Database Username</label>
-                <input type="text" class="form-control" v-model="config.server.qsdatabase.username"/>
+                <input type="text" class="form-control" v-model="inputs['server.qsdatabase.username']"/>
               </div>
 
               <div class="form-group col-md-6">
@@ -394,7 +400,7 @@
                 <div class="input-group">
                   <input
                     :type="passwordFieldType" class="form-control"
-                    v-model="config.server.qsdatabase.password"
+                    v-model="inputs['server.qsdatabase.password']"
                   />
                   <span class="input-group-append">
                   <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()"><i
@@ -406,6 +412,9 @@
                 </div>
               </div>
             </div>
+            <button type="button" class="btn btn-sm btn-dark" @click="clearSection('server.qsdatabase')">
+              Clear log database
+            </button>
           </eq-tab>
         </eq-tabs>
 
@@ -422,7 +431,7 @@
       </div>
 
     </eq-tabs>
-
+    </fieldset>
 
     <div
       class="row justify-content-center"
@@ -449,21 +458,17 @@ import EqTabs          from "@/components/eq-ui/EQTabs.vue";
 import EqTab           from "@/components/eq-ui/EQTab.vue";
 import {SpireApi}      from "@/app/api/spire-api";
 import InfoErrorBanner from "@/components/InfoErrorBanner.vue";
-import EqWindowComplex from "@/components/eq-ui/EQWindowComplex.vue";
+import {loadGameFields, fieldInputs, saveGameFields, configSaveError} from "@/app/api/game-config";
 import {AppEnv}        from "@/app/env/app-env";
 
 export default {
   name: "ServerConfig",
-  components: { EqWindowComplex, InfoErrorBanner, EqTab, EqTabs, EqWindow },
+  components: { InfoErrorBanner, EqTab, EqTabs, EqWindow },
   data() {
     return {
-      config: {
-        server: {
-          world: {
-            loginservers: [], // Array to hold loginserver configurations
-          },
-        },
-      },
+      original: {},
+      inputs: {},
+      saving: false,
       tabSelected: "World Server",
 
       maxLoginServers: 5,
@@ -484,59 +489,12 @@ export default {
   async created() {
 
     try {
-      const r = await SpireApi.v1().get('admin/serverconfig')
-      if (r.status === 200) {
-        this.config = r.data
-      }
-    } catch (e) {
-      // error notify
-      if (e.response && e.response.data && e.response.data.error) {
-        this.error = e.response.data.error
-      }
+      this.original = await loadGameFields()
+      this.inputs = fieldInputs(this.original)
+      this.loaded = true
+    } catch (error) {
+      this.error = error.response?.data?.error || "Could not load game configuration."
     }
-
-    if (!this.config.server.qsdatabase) {
-      this.config.server.qsdatabase = {
-        db: "",
-        host: "",
-        port: "",
-        username: "",
-        password: "",
-      }
-    }
-
-    if (!this.config.server.content_database) {
-      this.config.server.content_database = {
-        db: "",
-        host: "",
-        port: "",
-        username: "",
-        password: "",
-      }
-    }
-
-    if (!this.config.server.ucs) {
-      this.config.server.ucs = {
-        host: "",
-        port: "",
-      }
-    }
-
-    const loginServerConfigModel = {
-      'account': '',
-      'password': '',
-      'legacy': '0',
-      'host': '',
-      'port': '5998'
-    }
-
-    for (let i = 1; i <= this.maxLoginServers; i++) {
-      const key = `loginserver${i}`;
-      if (!this.config.server.world[key]) {
-        this.config.server.world[key] = { ...loginServerConfigModel };
-      }
-    }
-
   },
   mounted() {
     this.loadQueryState()
@@ -571,62 +529,37 @@ export default {
         result += characters.charAt(Math.floor(Math.random() * charactersLength))
       }
 
-      this.config.server.world.key = result
+      this.$set(this.inputs, "server.world.key", result)
     },
 
-    submitServerConfig: async function () {
-
-      // remove empty content_database configs
-      if (!this.config.server.content_database) {
-        delete this.config.server.content_database
+    clearSection(section) {
+      for (const path of Object.keys(this.inputs)) {
+        if (path.startsWith(section + ".")) this.$delete(this.inputs, path)
       }
-      if (this.config.server.content_database && Object.keys(this.config.server.content_database).length === 0) {
-        delete this.config.server.content_database
-      }
+    },
 
-      for (let i = 1; i <= this.maxLoginServers; i++) {
-        const key = `loginserver${i}`;
-        const loginserver = this.config.server.world[key];
-
-        if (!loginserver || Object.keys(loginserver).every((k) => loginserver[k] === '')) {
-          delete this.config.server.world[key];
-        }
-      }
-
-      let loginServers = [];
-      for (let i = 1; i <= this.maxLoginServers; i++) {
-        const key = `loginserver${i}`;
-        const loginserver = this.config.server.world[key];
-
-        if (loginserver && Object.keys(loginserver).length > 0 && loginserver.host) {
-          loginServers.push(loginserver); // Only keep valid loginservers
-        }
-
-        // Clean up the original object to remove gaps
-        delete this.config.server.world[key];
-      }
-
-      // Reassign valid loginservers back without gaps
-      loginServers.forEach((loginserver, index) => {
-        const key = `loginserver${index + 1}`;
-        this.config.server.world[key] = loginserver;
-      });
-
+    async submitServerConfig() {
+      if (this.saving) return
+      this.saving = true
+      this.error = this.notification = ""
       try {
-        const r = await SpireApi.v1().post('admin/serverconfig', this.config)
-        if (r.status === 200) {
-          this.notification = "Server configuration updated!"
+        const { saved, changes } = await saveGameFields(this.original, this.inputs)
+        this.original = saved
+        this.notification = changes.length ? "Server configuration updated." : "No changes to save."
+        const connectionChanged = changes.some(c =>
+          c.path === "server.world.longname" || /^server\.(database|content_database|qsdatabase)\./.test(c.path)
+        )
+        if (AppEnv.isAppLocal() && connectionChanged) {
+          try {
+            await SpireApi.v1().post("app/sync")
+          } catch {
+            this.error = "Configuration saved. Could not sync the database connection."
+          }
         }
-      } catch (e) {
-        // error notify
-        if (e.response && e.response.data && e.response.data.error) {
-          this.error = e.response.data.error
-        }
-      }
-
-      // hack to sync the db name for now in local setups
-      if (AppEnv.isAppLocal()) {
-        await SpireApi.v1().post('app/sync')
+      } catch (error) {
+        this.error = configSaveError(error)
+      } finally {
+        this.saving = false
       }
     },
     switchPasswordVisibility() {
