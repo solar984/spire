@@ -368,7 +368,7 @@ func InitializeApplication() (App, error) {
 	localUserAuthMiddleware := middleware.NewLocalUserAuthMiddleware(resolver, cache, settings, init)
 	spireAssets := assets.NewSpireAssets(instanceConfig)
 	router := NewRouter(bootAppControllerGroups, bootCrudControllers, contextMiddleware, readOnlyMiddleware, permissionsMiddleware, requestLogMiddleware, localUserAuthMiddleware, spireAssets)
-	questHotReloadWatcher := eqemuserver.NewQuestHotReloadWatcher(appLogger, config, pathManagement, eqemuserverClient, resolver)
+	questHotReloadWatcher := eqemuserver.NewQuestHotReloadWatcher(appLogger, pathManagement, eqemuserverClient, resolver)
 	server := http.NewServer(appLogger, router, questHotReloadWatcher, launcher, clientManager)
 	httpServeCommand := cmd.NewHttpServeCommand(appLogger, server)
 	routesListCommand := cmd.NewRoutesListCommand(router)

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <eq-window title="Crash Logs" v-if="Object.keys(serverConfig).length > 0">
+    <eq-window title="Crash Logs" v-if="loaded">
 
       <div
         class="row justify-content-center"
@@ -72,6 +72,10 @@ export default {
       }
     }
 
+    if (!this.serverConfig.server) return
+    if (!this.serverConfig['web-admin']) {
+      this.$set(this.serverConfig, 'web-admin', {})
+    }
     if (!this.serverConfig['web-admin'].discord) {
       this.serverConfig['web-admin'].discord = {};
       if (!this.serverConfig['web-admin'].discord.crash_log_webhook) {

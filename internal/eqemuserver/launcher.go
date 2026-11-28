@@ -13,7 +13,6 @@ import (
 	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/websocket"
 	"github.com/shirou/gopsutil/v3/process"
-	"golang.org/x/sync/errgroup"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,19 +49,9 @@ type Launcher struct {
 	crashLogWatcher *CrashLogWatcher
 
 	// properties
-	configLastModified          time.Time
-	runSharedMemory             bool
-	runLoginserver              bool
-	runQueryServ                bool
-	runUcs                      bool
-	updateOpcodesOnStart        bool
-	deleteLogFilesOlderThanDays int
-	patchesDirectory            string
-	opcodesDirectory            string
-	minZoneProcesses            int
-	currentZoneDynamics         int
-	currentZoneStatics          int
-	lastRanLogTruncationTime    time.Time
+	currentZoneDynamics      int
+	currentZoneStatics       int
+	lastRanLogTruncationTime time.Time
 
 	// distributed zone server mode
 	isDistributedRoot    bool
@@ -71,7 +60,6 @@ type Launcher struct {
 	leafNodeDisconnected bool
 
 	// counter properties
-	staticZonesToBoot    []string
 	currentOnlineStatics []string
 	currentProcessCounts map[string]int
 	stopTimer            int // timer in seconds to stop the server
@@ -85,7 +73,6 @@ type Launcher struct {
 	// mutexes
 	pollProcessMutex  sync.Mutex
 	nodesMutex        sync.Mutex
-	configMutex       sync.Mutex
 	setZoneCountMutex sync.Mutex
 }
 
@@ -128,45 +115,14 @@ func (l *Launcher) Process() {
 			return
 		}
 
-		now := time.Now()
-		stat, err := os.Stat(l.pathmgmt.GetEQEmuServerConfigFilePath())
-		if err != nil {
-			l.logger.Error().Err(err).Msg("Cannot read game config")
-			return
-		}
-
 		timeToRunTruncation := l.lastRanLogTruncationTime.IsZero() || time.Now().Sub(l.lastRanLogTruncationTime) > time.Hour
-		if l.deleteLogFilesOlderThanDays > 0 && timeToRunTruncation {
+		if instance.Launcher.DeleteLogFilesOlderThanDays > 0 && timeToRunTruncation {
 			l.lastRanLogTruncationTime = time.Now()
-			l.logger.Info().Any("days", l.deleteLogFilesOlderThanDays).Msg("Truncating logs older than configured days")
-			l.truncateLogs()
+			l.logger.Info().Any("days", instance.Launcher.DeleteLogFilesOlderThanDays).Msg("Truncating logs older than configured days")
+			l.truncateLogs(instance.Launcher.DeleteLogFilesOlderThanDays)
 		}
 
-		l.logger.DebugVvv().
-			Any("configStatTime", time.Now().Sub(now).String()).
-			Any("configLastModified", l.configLastModified).
-			Msg("Main launcher process loop")
-
-		if !stat.ModTime().Equal(l.configLastModified) {
-			cfg, err := l.serverconfig.Get()
-			if err != nil {
-				l.logger.Error().Err(err).Msg("Cannot read game config")
-				return
-			}
-			l.loadServerConfig(cfg)
-			l.configLastModified = stat.ModTime()
-			l.logger.Debug().
-				Any("configLastModified", l.configLastModified).
-				Any("statTime", time.Now().Sub(now).String()).
-				Any("runSharedMemory", l.runSharedMemory).
-				Any("runLoginserver", l.runLoginserver).
-				Any("runQueryServ", l.runQueryServ).
-				Any("minZoneProcesses", l.minZoneProcesses).
-				Any("staticZones", l.staticZonesToBoot).
-				Msg("Detected server config change")
-		}
-
-		if err := l.Supervisor(); err != nil {
+		if err := l.supervise(instance.Launcher); err != nil {
 			fmt.Printf("Error running server launcher supervisor: %v\n", err)
 		}
 
@@ -222,7 +178,10 @@ func (l *Launcher) prepareStart() error {
 	if err != nil {
 		return err
 	}
-	l.loadServerConfig(cfg)
+	instance, err := spireconfig.Load()
+	if err != nil {
+		return err
+	}
 
 	l.logger.Info().
 		Any("World name", cfg.Server.World.Longname).
@@ -233,7 +192,7 @@ func (l *Launcher) prepareStart() error {
 		go l.crashLogWatcher.Process()
 	}
 
-	if cfg.WebAdmin != nil && cfg.WebAdmin.Launcher != nil {
+	if cfg.LegacyWebAdmin.Launcher != nil {
 		if l.isLauncherDistributedModeLeaf() {
 			l.isLeafNode = true
 			l.logger.Info().Msg("Server detected is a leaf node")
@@ -283,7 +242,7 @@ func (l *Launcher) prepareStart() error {
 		}
 	}
 
-	l.pollProcessCounts()
+	l.pollProcessCounts(instance.Launcher.StaticZones)
 
 	worldOnline := false
 	uptime, err := l.serverApi.GetWorldUptime()
@@ -291,7 +250,6 @@ func (l *Launcher) prepareStart() error {
 		worldOnline = true
 	}
 
-	var g errgroup.Group
 	serverOnline := worldOnline || l.getProcessCounts(zoneProcessName) > 0
 	l.logger.Info().
 		Any("worldOnline", worldOnline).
@@ -300,38 +258,15 @@ func (l *Launcher) prepareStart() error {
 		Any("zoneProcessCount", l.getProcessCounts(zoneProcessName)).
 		Msg("Server online check")
 
-	// start shared memory if needed
-	// this needs to be started and completed before the server processes
-	if l.runSharedMemory {
-		if !serverOnline {
-			g.Go(func() error {
-				l.logger.Info().Msg("Starting shared memory")
-				err := l.startServerProcessSync(sharedMemoryProcessName)
-				if err != nil {
-					return err
-				}
-
-				return nil
-			})
-		} else {
+		// start shared memory if needed
+		// this needs to be started and completed before the server processes
+	if instance.Launcher.RunSharedMemory {
+		if serverOnline {
 			l.logger.Info().Msg("Server already online, skipping running shared memory")
+		} else {
+			l.logger.Info().Msg("Starting shared memory")
+			return l.startServerProcessSync(sharedMemoryProcessName)
 		}
-	}
-
-	if l.updateOpcodesOnStart {
-		g.Go(func() error {
-			l.updatePatchFiles()
-
-			return nil
-		})
-	}
-
-	// run pre-boot operations in parallel
-	if err := g.Wait(); err != nil {
-		l.logger.Info().
-			Err(err).
-			Msg("Error starting server launcher")
-		return err
 	}
 
 	return nil
@@ -493,13 +428,13 @@ func (l *Launcher) GetServerProcessNames() []string {
 // Supervisor is the main process loop for the server launcher
 // It will monitor the server processes and restart them if they crash
 // this only runs when the server is set to run the launcher
-func (l *Launcher) Supervisor() error {
+func (l *Launcher) supervise(options spireconfig.LauncherOptions) error {
 	now := time.Now()
 
-	l.pollProcessCounts()
+	l.pollProcessCounts(options.StaticZones)
 
 	if l.isLeafNode {
-		l.processDistributed()
+		l.processDistributed(options.MinZoneProcesses)
 		return nil
 	}
 
@@ -513,7 +448,7 @@ func (l *Launcher) Supervisor() error {
 	}
 
 	// boot loginserver if needed
-	if l.runLoginserver && l.getProcessCounts(loginServerProcessName) == 0 {
+	if options.RunLoginserver && l.getProcessCounts(loginServerProcessName) == 0 {
 		l.logger.Info().Msg("Starting Loginserver")
 		err := l.startServerProcess(loginServerProcessName)
 		if err != nil {
@@ -522,7 +457,7 @@ func (l *Launcher) Supervisor() error {
 	}
 
 	// boot queryserv if needed
-	if l.runQueryServ && l.getProcessCounts(queryServProcessName) == 0 {
+	if options.RunQueryServ && l.getProcessCounts(queryServProcessName) == 0 {
 		l.logger.Info().Msg("Starting QueryServ")
 		err := l.startServerProcess(queryServProcessName)
 		if err != nil {
@@ -531,7 +466,7 @@ func (l *Launcher) Supervisor() error {
 	}
 
 	// boot ucs if needed
-	if l.runUcs && l.getProcessCounts(ucsProcessName) == 0 {
+	if options.RunUcs && l.getProcessCounts(ucsProcessName) == 0 {
 		l.logger.Info().Msg("Starting UCS")
 		err := l.startServerProcess(ucsProcessName)
 		if err != nil {
@@ -556,9 +491,9 @@ func (l *Launcher) Supervisor() error {
 	}
 
 	// boot statics if needed
-	if len(l.staticZonesToBoot) > 0 {
+	if len(options.StaticZones) > 0 {
 		var staticsToBoot []string
-		for _, z := range l.staticZonesToBoot {
+		for _, z := range options.StaticZones {
 			isInList := false
 			for _, cz := range l.currentOnlineStatics {
 				if cz == z {
@@ -594,11 +529,11 @@ func (l *Launcher) Supervisor() error {
 	}
 
 	l.bootedTotalDynamics = l.getProcessCounts(zoneProcessName) - l.currentZoneStatics
-	l.targetDynamics = l.zoneAssignedDynamics + l.minZoneProcesses
+	l.targetDynamics = l.zoneAssignedDynamics + options.MinZoneProcesses
 
 	// boot dynamics if needed
 	if !l.isDistributedRoot {
-		for l.getProcessCounts(zoneProcessName)-l.currentZoneStatics < (l.zoneAssignedDynamics + l.minZoneProcesses) {
+		for l.getProcessCounts(zoneProcessName)-l.currentZoneStatics < (l.zoneAssignedDynamics + options.MinZoneProcesses) {
 			// we don't want to start dynamic zone processes normally when distributed mode is enabled
 			err := l.startServerProcess(zoneProcessName)
 			if err != nil {
@@ -606,18 +541,18 @@ func (l *Launcher) Supervisor() error {
 			}
 
 			l.bootedTotalDynamics = l.getProcessCounts(zoneProcessName) - l.currentZoneStatics
-			l.targetDynamics = l.zoneAssignedDynamics + l.minZoneProcesses
+			l.targetDynamics = l.zoneAssignedDynamics + options.MinZoneProcesses
 
 			l.logger.Info().
 				Any("bootedTotalDynamics", l.bootedTotalDynamics).
 				Any("zoneAssignedDynamics", l.zoneAssignedDynamics).
-				Any("minZoneProcesses", l.minZoneProcesses).
+				Any("minZoneProcesses", options.MinZoneProcesses).
 				Any("targetDynamics", l.targetDynamics).
 				Msg("Starting Dynamic Zone")
 		}
 	} else {
 		// distributed root
-		l.processDistributed()
+		l.processDistributed(options.MinZoneProcesses)
 	}
 
 	l.logger.DebugVv().
@@ -625,8 +560,8 @@ func (l *Launcher) Supervisor() error {
 		Any("currentZoneDynamics", l.currentZoneDynamics).
 		Any("currentZoneStatics", l.currentZoneStatics).
 		Any("zoneAssignedDynamics", l.zoneAssignedDynamics).
-		Any("statics - staticZonesToBoot", l.staticZonesToBoot).
-		Any("statics - staticZonesToBoot (count)", len(l.staticZonesToBoot)).
+		Any("statics - staticZonesToBoot", options.StaticZones).
+		Any("statics - staticZonesToBoot (count)", len(options.StaticZones)).
 		Any("statics - currentOnlineStatics (count)", len(l.currentOnlineStatics)).
 		Any("statics - currentOnlineStatics", l.currentOnlineStatics).
 		Msg("Supervisor - Loop complete")
@@ -653,64 +588,6 @@ func (l *Launcher) startServerProcessSync(name string, args ...string) error {
 	}
 
 	return nil
-}
-
-// loadServerConfig loads the server config
-// this is called on startup and when the server config changes
-func (l *Launcher) loadServerConfig(cfg eqemuserverconfig.EQEmuConfigJson) {
-	l.configMutex.Lock()
-	defer l.configMutex.Unlock()
-
-	l.runSharedMemory = cfg.WebAdmin.Launcher.RunSharedMemory
-	l.runLoginserver = cfg.WebAdmin.Launcher.RunLoginserver
-	l.runQueryServ = cfg.WebAdmin.Launcher.RunQueryServ
-	l.runUcs = cfg.WebAdmin.Launcher.RunUcs
-	l.minZoneProcesses = cfg.WebAdmin.Launcher.MinZoneProcesses
-	l.updateOpcodesOnStart = cfg.WebAdmin.Launcher.UpdateOpcodesOnStart
-	l.deleteLogFilesOlderThanDays = cfg.WebAdmin.Launcher.DeleteLogFilesOlderThanDays
-
-	if l.minZoneProcesses < 1 {
-		l.minZoneProcesses = 5
-	}
-
-	if cfg.Server.Directories.Patches != "" {
-		l.patchesDirectory = filepath.Join(
-			l.pathmgmt.GetEQEmuServerPath(),
-			cfg.Server.Directories.Patches,
-		)
-	}
-
-	if cfg.Server.Directories.Opcodes != "" {
-		l.opcodesDirectory = filepath.Join(
-			l.pathmgmt.GetEQEmuServerPath(),
-			cfg.Server.Directories.Opcodes,
-		)
-	}
-
-	if l.deleteLogFilesOlderThanDays == 0 {
-		l.deleteLogFilesOlderThanDays = 7
-	}
-
-	var staticZonesToBoot []string
-
-	// filter duplicate definitions
-	for _, z := range strings.Split(cfg.WebAdmin.Launcher.StaticZones, ",") {
-		isInList := false
-		for _, cz := range staticZonesToBoot {
-			if cz == z {
-				isInList = true
-				break
-			}
-		}
-
-		if !isInList {
-			if len(z) > 0 {
-				staticZonesToBoot = append(staticZonesToBoot, z)
-			}
-		}
-	}
-
-	l.staticZonesToBoot = staticZonesToBoot
 }
 
 // SetStopTimer sets the stop timer
@@ -906,71 +783,8 @@ func (l *Launcher) getProcessDetails(p *process.Process) ProcessDetails {
 	}
 }
 
-// updatePatchFiles will download the patch files from github
-func (l *Launcher) updatePatchFiles() {
-	l.logger.Info().Msg("Updating patches (opcodes)")
-
-	// get the patch files
-	patchFiles := []string{
-		"patch_RoF.conf",
-		"patch_RoF2.conf",
-		"patch_SoD.conf",
-		"patch_SoF.conf",
-		"patch_Titanium.conf",
-		"patch_UF.conf",
-	}
-
-	// get the opcode files
-	opcodeFiles := []string{
-		"opcodes.conf",
-		"mail_opcodes.conf",
-	}
-
-	now := time.Now()
-
-	// download the patch files in errgroup
-	var g errgroup.Group
-	for _, p := range patchFiles {
-		url := fmt.Sprintf("https://raw.githubusercontent.com/EQEmu/Server/master/utils/patches/%s", p)
-		path := filepath.Join(l.patchesDirectory, p)
-		relative := strings.ReplaceAll(path, l.pathmgmt.GetEQEmuServerPath()+string(filepath.Separator), "")
-
-		g.Go(func() error {
-			if err := downloadFile(url, path); err != nil {
-				l.logger.Debug().Msg(fmt.Sprintf("Failed to download %s: %v", url, err))
-				return err
-			}
-			l.logger.Debug().Msg(fmt.Sprintf("Successfully downloaded %s", url))
-			l.logger.Info().Any("file", relative).Msg("Saved opcodes")
-			return nil
-		})
-	}
-
-	for _, o := range opcodeFiles {
-		url := fmt.Sprintf("https://raw.githubusercontent.com/EQEmu/Server/master/utils/patches/%s", o)
-		path := filepath.Join(l.opcodesDirectory, o)
-		relative := strings.ReplaceAll(path, l.pathmgmt.GetEQEmuServerPath()+string(filepath.Separator), "")
-
-		g.Go(func() error {
-			if err := downloadFile(url, path); err != nil {
-				l.logger.Debug().Msg(fmt.Sprintf("Failed to download %s: %v", url, err))
-				return err
-			}
-			l.logger.Debug().Msg(fmt.Sprintf("Successfully downloaded %s", url))
-			l.logger.Info().Any("file", relative).Msg("Saved opcodes")
-			return nil
-		})
-	}
-
-	if err := g.Wait(); err != nil {
-		l.logger.Warn().Err(err).Msg("Failed to download patch files from github")
-	} else {
-		l.logger.Info().Any("took", time.Since(now).String()).Msg("Updated patch files")
-	}
-}
-
 // truncateLogs will truncate log files older than the specified days
-func (l *Launcher) truncateLogs() {
+func (l *Launcher) truncateLogs(days int) {
 	logsDir := l.pathmgmt.GetLogsDirPath()
 	_ = filepath.Walk(logsDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -986,13 +800,13 @@ func (l *Launcher) truncateLogs() {
 			return nil
 		}
 
-		if time.Since(info.ModTime()).Hours() > float64(l.deleteLogFilesOlderThanDays*24) {
+		if time.Since(info.ModTime()).Hours() > float64(days)*24 {
 			l.logger.Info().Any("path", path).Msg("Truncating log file")
 			err := os.Remove(path)
 			if err != nil {
 				l.logger.Debug().Any("error", err.Error()).
 					Any("path", path).
-					Any("days", l.deleteLogFilesOlderThanDays).
+					Any("days", days).
 					Msg("Error truncating log file")
 			}
 		}
@@ -1147,7 +961,7 @@ func (l *Launcher) GetZoneserverList() ([]ZoneServer, error) {
 }
 
 // processDistributed processes launcher for both root and leaf nodes
-func (l *Launcher) processDistributed() {
+func (l *Launcher) processDistributed(minZoneProcesses int) {
 	//
 	//defer l.nodesMutex.Unlock()
 
@@ -1204,17 +1018,17 @@ func (l *Launcher) processDistributed() {
 		delta := totalZoneProcesses - l.zoneAssignedDynamics
 		l.logger.DebugVvv().
 			Any("delta", delta).
-			Any("minZoneProcesses", l.minZoneProcesses).
+			Any("minZoneProcesses", minZoneProcesses).
 			Msg("Processing distributed")
-		if delta < l.minZoneProcesses {
-			zonesToBoot := l.minZoneProcesses - delta
+		if delta < minZoneProcesses {
+			zonesToBoot := minZoneProcesses - delta
 
 			l.logger.Info().
 				Any("totalZones", totalZoneProcesses).
 				Any("zoneAssignedDynamics", l.zoneAssignedDynamics).
 				Any("bootedTotalDynamics", l.bootedTotalDynamics).
 				Any("targetDynamics", l.targetDynamics).
-				Any("minZoneProcesses", l.minZoneProcesses).
+				Any("minZoneProcesses", minZoneProcesses).
 				Any("zonesToBoot", zonesToBoot).
 				Msg("Processing distributed")
 
@@ -1333,7 +1147,7 @@ func (l *Launcher) processDistributed() {
 	}
 }
 
-func (l *Launcher) pollProcessCounts() {
+func (l *Launcher) pollProcessCounts(staticZones []string) {
 	l.pollProcessMutex.Lock()
 	defer l.pollProcessMutex.Unlock()
 
@@ -1369,7 +1183,7 @@ func (l *Launcher) pollProcessCounts() {
 					// if it is, add it to the current online statics
 					arg := strings.Split(cmdline, " ")
 					if len(arg) > 1 {
-						for _, z := range l.staticZonesToBoot {
+						for _, z := range staticZones {
 							if z == arg[1] {
 								// make sure it's not already in the list
 								isInList := false
@@ -1410,7 +1224,7 @@ func (l *Launcher) pollProcessCounts() {
 func (l *Launcher) isLauncherDistributedModeRoot() bool {
 	cfg, _ := l.serverconfig.Get()
 
-	if cfg.WebAdmin != nil && cfg.WebAdmin.Launcher != nil && cfg.WebAdmin.Launcher.DistributedNodeType == LauncherNodeTypeRoot {
+	if cfg.LegacyWebAdmin.Launcher != nil && cfg.LegacyWebAdmin.Launcher.DistributedNodeType == LauncherNodeTypeRoot {
 		return true
 	}
 
@@ -1422,7 +1236,7 @@ func (l *Launcher) isLauncherDistributedModeRoot() bool {
 func (l *Launcher) isLauncherDistributedModeLeaf() bool {
 	cfg, _ := l.serverconfig.Get()
 
-	if cfg.WebAdmin != nil && cfg.WebAdmin.Launcher != nil && cfg.WebAdmin.Launcher.DistributedNodeType == LauncherNodeTypeLeaf {
+	if cfg.LegacyWebAdmin.Launcher != nil && cfg.LegacyWebAdmin.Launcher.DistributedNodeType == LauncherNodeTypeLeaf {
 		return true
 	}
 

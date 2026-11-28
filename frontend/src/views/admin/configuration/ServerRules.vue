@@ -193,12 +193,6 @@ export default {
           this.notification = `Updated rule (${e.ruleset_id}) [${e.rule_name}] to value (${e.rule_value})!`
           this.loadRules()
 
-          const r = await SpireApi.v1().post("eqemuserver/reload/rules")
-          if (r.status === 200) {
-            setTimeout(() => {
-              this.notification = "Server rules reloaded in-game!"
-            }, 1000)
-          }
         }
       } catch (e) {
         // error notify

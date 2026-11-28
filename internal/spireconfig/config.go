@@ -7,13 +7,65 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
+type LauncherOptions struct {
+	RunSharedMemory             bool     `json:"run_shared_memory"`
+	RunLoginserver              bool     `json:"run_loginserver"`
+	RunQueryServ                bool     `json:"run_queryserv"`
+	RunUcs                      bool     `json:"run_ucs"`
+	MinZoneProcesses            int      `json:"min_zone_processes"`
+	StaticZones                 []string `json:"static_zones"`
+	DeleteLogFilesOlderThanDays int      `json:"delete_log_files_older_than_days"`
+}
+
+type QuestOptions struct {
+	HotReload bool `json:"hot_reload"`
+}
+
+func defaultLauncher() LauncherOptions {
+	return LauncherOptions{
+		RunSharedMemory:             true,
+		RunLoginserver:              true,
+		RunQueryServ:                true,
+		RunUcs:                      true,
+		MinZoneProcesses:            10,
+		StaticZones:                 []string{},
+		DeleteLogFilesOlderThanDays: 7,
+	}
+}
+
+func (o LauncherOptions) validate() error {
+	if o.MinZoneProcesses < 1 {
+		return fmt.Errorf("min_zone_processes must be at least 1")
+	}
+	if o.DeleteLogFilesOlderThanDays != -1 && o.DeleteLogFilesOlderThanDays < 1 {
+		return fmt.Errorf("delete_log_files_older_than_days must be positive or -1 to disable")
+	}
+	return nil
+}
+
+func zoneNames(names []string) []string {
+	zones := []string{}
+	seen := make(map[string]bool)
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name != "" && !seen[name] {
+			zones = append(zones, name)
+			seen[name] = true
+		}
+	}
+	return zones
+}
+
 type Config struct {
-	EQEmuConfigPath  string `json:"eqemu_config_path"`
-	PreviewAssetsDir string `json:"preview_assets_dir"`
-	EncryptionKey    string `json:"encryption_key"`
-	LauncherStart    bool   `json:"launcher_start"`
+	Launcher         LauncherOptions `json:"launcher"`
+	Quests           QuestOptions    `json:"quests"`
+	EQEmuConfigPath  string          `json:"eqemu_config_path"`
+	PreviewAssetsDir string          `json:"preview_assets_dir"`
+	EncryptionKey    string          `json:"encryption_key"`
+	LauncherStart    bool            `json:"launcher_start"`
 }
 
 func configPath() (string, error) {
@@ -37,7 +89,7 @@ func Load() (Config, error) {
 }
 
 func decodeConfig(path string, data []byte) (Config, error) {
-	var cfg *Config
+	cfg := &Config{Launcher: defaultLauncher(), Quests: QuestOptions{HotReload: true}}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return Config{}, fmt.Errorf("read %s: %w", path, err)
 	}
@@ -50,6 +102,10 @@ func decodeConfig(path string, data []byte) (Config, error) {
 	if _, err := hex.DecodeString(cfg.EncryptionKey); len(cfg.EncryptionKey) != 64 || err != nil {
 		return Config{}, fmt.Errorf("encryption_key in %s must be 64 hexadecimal characters", path)
 	}
+	if err := cfg.Launcher.validate(); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", path, err)
+	}
+	cfg.Launcher.StaticZones = zoneNames(cfg.Launcher.StaticZones)
 	dir := filepath.Dir(path)
 	cfg.EQEmuConfigPath = resolve(dir, cfg.EQEmuConfigPath, "../server/eqemu_config.json")
 	cfg.PreviewAssetsDir = resolve(dir, cfg.PreviewAssetsDir, "preview-assets")

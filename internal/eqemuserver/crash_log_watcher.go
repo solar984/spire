@@ -107,13 +107,10 @@ func (l *CrashLogWatcher) loadServerConfig() {
 		l.watcher = nil
 	}
 
-	if cfg.WebAdmin != nil {
-		if cfg.WebAdmin.Discord != nil {
-			l.watchCrashLogs = len(cfg.WebAdmin.Discord.CrashLogWebhook) > 0
-			if l.watchCrashLogs {
-				l.discordWebhook = cfg.WebAdmin.Discord.CrashLogWebhook
-			}
-		}
+	discord := cfg.LegacyWebAdmin.Discord
+	l.watchCrashLogs = discord != nil && discord.CrashLogWebhook != ""
+	if l.watchCrashLogs {
+		l.discordWebhook = discord.CrashLogWebhook
 	}
 }
 

@@ -1,10 +1,13 @@
 package eqemuserverconfig
 
 import (
+	"encoding/json"
+	"errors"
 	"github.com/Akkadius/spire/internal/http/routes"
 	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/labstack/echo/v4"
 	"net/http"
+	"strings"
 )
 
 type Controller struct {
@@ -25,6 +28,8 @@ func (a *Controller) Routes() []*routes.Route {
 		routes.RegisterRoute(http.MethodPost, "admin/serverconfig", a.save, nil),
 		routes.RegisterRoute(http.MethodGet, "admin/launcherconfig", a.getLauncherConfig, nil),
 		routes.RegisterRoute(http.MethodPost, "admin/launcherconfig", a.saveLauncherConfig, nil),
+		routes.RegisterRoute(http.MethodGet, "admin/questconfig", a.getQuestConfig, nil),
+		routes.RegisterRoute(http.MethodPost, "admin/questconfig", a.saveQuestConfig, nil),
 	}
 }
 
@@ -56,67 +61,82 @@ func (a *Controller) save(c echo.Context) error {
 	return c.JSON(http.StatusOK, config)
 }
 
-type LauncherConfig struct {
-	RunSharedMemory             bool   `json:"runSharedMemory"`
-	RunLoginserver              bool   `json:"runLoginserver"`
-	RunQueryServ                bool   `json:"runQueryServ"`
-	RunUcs                      bool   `json:"runUcs"`
-	SpireLauncherStart          bool   `json:"spireLauncherStart"`
-	MinZoneProcesses            int    `json:"minZoneProcesses"`
-	StaticZones                 string `json:"staticZones"`
-	UpdateOpcodesOnStart        bool   `json:"updateOpcodesOnStart"`
-	DeleteLogFilesOlderThanDays int    `json:"deleteLogFilesOlderThanDays"`
+// Keep the launcher's existing HTTP field names for the UI and other clients.
+var launcherFields = map[string]string{
+	"runSharedMemory":             "run_shared_memory",
+	"runLoginserver":              "run_loginserver",
+	"runQueryServ":                "run_queryserv",
+	"runUcs":                      "run_ucs",
+	"minZoneProcesses":            "min_zone_processes",
+	"deleteLogFilesOlderThanDays": "delete_log_files_older_than_days",
 }
 
 func (a *Controller) getLauncherConfig(c echo.Context) error {
-	instance, err := spireconfig.Load()
+	cfg, err := spireconfig.Load()
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, err.Error())
 	}
-	cfg, err := a.serverconfig.Get()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, err.Error())
-	}
-	l := LauncherConfig{
-		RunSharedMemory:             cfg.WebAdmin.Launcher.RunSharedMemory,
-		RunLoginserver:              cfg.WebAdmin.Launcher.RunLoginserver,
-		RunQueryServ:                cfg.WebAdmin.Launcher.RunQueryServ,
-		RunUcs:                      cfg.WebAdmin.Launcher.RunUcs,
-		SpireLauncherStart:          instance.LauncherStart,
-		MinZoneProcesses:            cfg.WebAdmin.Launcher.MinZoneProcesses,
-		StaticZones:                 cfg.WebAdmin.Launcher.StaticZones,
-		UpdateOpcodesOnStart:        cfg.WebAdmin.Launcher.UpdateOpcodesOnStart,
-		DeleteLogFilesOlderThanDays: cfg.WebAdmin.Launcher.DeleteLogFilesOlderThanDays,
-	}
-
-	return c.JSON(http.StatusOK, l)
+	o := cfg.Launcher
+	return c.JSON(http.StatusOK, echo.Map{
+		"runSharedMemory":             o.RunSharedMemory,
+		"runLoginserver":              o.RunLoginserver,
+		"runQueryServ":                o.RunQueryServ,
+		"runUcs":                      o.RunUcs,
+		"minZoneProcesses":            o.MinZoneProcesses,
+		"deleteLogFilesOlderThanDays": o.DeleteLogFilesOlderThanDays,
+		"staticZones":                 strings.Join(o.StaticZones, ","),
+		"spireLauncherStart":          cfg.LauncherStart,
+	})
 }
 
 func (a *Controller) saveLauncherConfig(c echo.Context) error {
-	var config LauncherConfig
-	err := c.Bind(&config)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, "Failed to bind config")
+	var form map[string]json.RawMessage
+	if err := c.Bind(&form); err != nil || form == nil {
+		return c.JSON(http.StatusBadRequest, "Expected launcher options")
 	}
-
-	cfg, err := a.serverconfig.Get()
-	if err != nil {
+	patch := make(map[string]json.RawMessage)
+	for wire, field := range launcherFields {
+		if value, ok := form[wire]; ok {
+			patch[field] = value
+		}
+	}
+	if raw, ok := form["staticZones"]; ok {
+		var csv *string
+		if err := json.Unmarshal(raw, &csv); err != nil || csv == nil {
+			return c.JSON(http.StatusBadRequest, "Expected comma-separated static zones")
+		}
+		zones, err := json.Marshal(strings.Split(*csv, ","))
+		if err != nil {
+			return err
+		}
+		patch["static_zones"] = zones
+	}
+	if err := spireconfig.SetLauncherOptions(patch); err != nil {
+		if errors.Is(err, spireconfig.ErrInvalidOption) {
+			return c.JSON(http.StatusBadRequest, err.Error())
+		}
 		return c.JSON(http.StatusInternalServerError, err.Error())
 	}
-	cfg.WebAdmin.Launcher.RunSharedMemory = config.RunSharedMemory
-	cfg.WebAdmin.Launcher.RunLoginserver = config.RunLoginserver
-	cfg.WebAdmin.Launcher.RunQueryServ = config.RunQueryServ
-	cfg.WebAdmin.Launcher.RunUcs = config.RunUcs
-	cfg.WebAdmin.Launcher.MinZoneProcesses = config.MinZoneProcesses
-	cfg.WebAdmin.Launcher.StaticZones = config.StaticZones
-	cfg.WebAdmin.Launcher.UpdateOpcodesOnStart = config.UpdateOpcodesOnStart
-	cfg.WebAdmin.Launcher.DeleteLogFilesOlderThanDays = config.DeleteLogFilesOlderThanDays
-	// Start and Stop own the run flag. The options form may contain an older value.
-
-	err = a.serverconfig.Save(cfg)
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, err.Error())
-	}
-
 	return a.getLauncherConfig(c)
+}
+
+func (a *Controller) getQuestConfig(c echo.Context) error {
+	cfg, err := spireconfig.Load()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(http.StatusOK, cfg.Quests)
+}
+
+func (a *Controller) saveQuestConfig(c echo.Context) error {
+	var form struct {
+		HotReload *bool `json:"hot_reload"`
+	}
+	if err := c.Bind(&form); err != nil || form.HotReload == nil {
+		return c.JSON(http.StatusBadRequest, "Expected a boolean hot_reload setting")
+	}
+	if err := spireconfig.SetQuestHotReload(*form.HotReload); err != nil {
+		return c.JSON(http.StatusInternalServerError, err.Error())
+	}
+	return a.getQuestConfig(c)
 }

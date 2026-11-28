@@ -50,7 +50,7 @@ func (s *Service) RegisterManualResources() map[string][]string {
 		"Client Files": {"client-file"},
 
 		// admin server
-		"Server Configuration":    {"admin/serverconfig"},
+		"Server Configuration":    {"admin/serverconfig", "admin/questconfig"},
 		"Server System Resources": {"admin/system", "eqemuserver/system-all", "eqemuserver/get-websocket-auth"},
 		"Server Update / Build": {
 			"eqemuserver/build",
@@ -67,6 +67,7 @@ func (s *Service) RegisterManualResources() map[string][]string {
 		"Server Reload API":        {"eqemuserver/reload"},
 		"Server Lock":              {"eqemuserver/get-lock-status", "eqemuserver/toggle-server-lock"},
 		"Server Process Management": {
+			"admin/launcherconfig",
 			"eqemuserver/server/start",
 			"eqemuserver/server/stop",
 			"eqemuserver/server/restart",
@@ -78,7 +79,7 @@ func (s *Service) RegisterManualResources() map[string][]string {
 			"eqemuserver/zoneserver-list",
 			"eqemuserver/server/process-kill",
 		},
-		"Spire Settings": {"spire/setting"},
+		"Spire Settings":                   {"spire/setting"},
 		"Server Player Event ETL Settings": {"eqemuserver/player-event-logs/etl-settings"},
 	}
 }

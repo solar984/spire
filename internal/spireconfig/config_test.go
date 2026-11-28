@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -52,7 +53,9 @@ func TestLoad(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := Load()
-			if err != nil || got != tc.want {
+			tc.want.Launcher = defaultLauncher()
+			tc.want.Quests.HotReload = true
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("unexpected instance config or load error: %v", err)
 			}
 		})

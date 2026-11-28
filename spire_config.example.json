@@ -2,5 +2,17 @@
   "eqemu_config_path": "../server/eqemu_config.json",
   "preview_assets_dir": "preview-assets",
   "encryption_key": "",
-  "launcher_start": false
+  "launcher_start": false,
+  "launcher": {
+    "run_shared_memory": true,
+    "run_loginserver": true,
+    "run_queryserv": true,
+    "run_ucs": true,
+    "min_zone_processes": 10,
+    "static_zones": [],
+    "delete_log_files_older_than_days": 7
+  },
+  "quests": {
+    "hot_reload": true
+  }
 }

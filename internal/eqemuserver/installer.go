@@ -2050,23 +2050,6 @@ func (a *Installer) setPostInstallConfigValues() error {
 	// load the config
 	config, _ := a.config.Get()
 
-	// set the post install config values
-	if config.WebAdmin != nil {
-
-		// initialize the launcher config if it doesn't exist
-		if config.WebAdmin.Launcher == nil {
-			config.WebAdmin.Launcher = &eqemuserverconfig.WebAdminLauncherConfig{}
-		}
-
-		config.WebAdmin.Launcher.DeleteLogFilesOlderThanDays = 7
-		config.WebAdmin.Launcher.UpdateOpcodesOnStart = true
-		config.WebAdmin.Launcher.MinZoneProcesses = 10
-		config.WebAdmin.Launcher.RunSharedMemory = true
-		config.WebAdmin.Launcher.RunUcs = true
-		// boat zones mainly
-		config.WebAdmin.Launcher.StaticZones = "butcher,erudnext,freporte,qeynos,freeporte,oot,iceclad,nro,oasis,nedaria,abysmal,natimbi,timorous,firiona,overthere"
-	}
-
 	config.Server.World.Longname = fmt.Sprintf("Akka's Windows PEQ Installer [%v]", RandStringRunes(5))
 
 	err := a.config.Save(config)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/Akkadius/spire/internal/console"
 	spiremiddleware "github.com/Akkadius/spire/internal/http/middleware"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/system"
 	"github.com/labstack/echo/v4"
 	"github.com/shirou/gopsutil/v3/process"
@@ -204,12 +205,16 @@ func first(str string) string {
 
 // rpcZoneCountDynamic returns the number of zones currently running
 func (l *Launcher) rpcZoneCountDynamic(c echo.Context) error {
-	l.pollProcessCounts()
+	instance, err := spireconfig.Load()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
+	}
+	l.pollProcessCounts(instance.Launcher.StaticZones)
 
 	cfg, _ := l.serverconfig.Get()
 	maxZoneCount := 0
-	if cfg.WebAdmin != nil && cfg.WebAdmin.Launcher != nil {
-		maxZoneCount = cfg.WebAdmin.Launcher.DistributedMaxZoneCount
+	if cfg.LegacyWebAdmin.Launcher != nil {
+		maxZoneCount = cfg.LegacyWebAdmin.Launcher.DistributedMaxZoneCount
 	}
 
 	return c.JSON(
@@ -256,7 +261,11 @@ func (l *Launcher) rpcSetZoneCount(c echo.Context) error {
 	}
 
 	if currentZoneCount == 0 {
-		if l.runSharedMemory {
+		instance, err := spireconfig.Load()
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
+		}
+		if instance.Launcher.RunSharedMemory {
 			l.logger.Info().Any("req.ZoneCount", req.ZoneCount).Msg("Starting shared memory")
 			err := l.startServerProcessSync(sharedMemoryProcessName)
 			if err != nil {

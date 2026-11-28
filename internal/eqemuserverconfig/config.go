@@ -37,38 +37,16 @@ type DatabaseConfig struct {
 }
 
 type WebAdminLauncherConfig struct {
-	RunSharedMemory             bool   `json:"runSharedMemory"`
-	RunLoginserver              bool   `json:"runLoginserver"`
-	RunQueryServ                bool   `json:"runQueryServ"`
-	RunUcs                      bool   `json:"runUcs"`
-	MinZoneProcesses            int    `json:"minZoneProcesses,omitempty"`
-	StaticZones                 string `json:"staticZones,omitempty"`
-	UpdateOpcodesOnStart        bool   `json:"updateOpcodesOnStart"`
-	DeleteLogFilesOlderThanDays int    `json:"deleteLogFilesOlderThanDays"`
-
 	// leaf nodes do not run any process but zones
 	DistributedNodeType     string `json:"distributed_node_type,omitempty"`      // root or leaf
 	DistributedMaxZoneCount int    `json:"distributed_max_zone_count,omitempty"` // max zone count for leaf nodes
 }
 
-type WebAdminQuestsConfig struct {
-	HotReload bool `json:"hotReload"`
-}
-
-type WebAdminConfig struct { // Occulus
-	Version string `json:"version,omitempty"`
+type WebAdminConfig struct {
 	Discord *struct {
 		CrashLogWebhook string `json:"crash_log_webhook,omitempty"`
 	} `json:"discord,omitempty"`
-	Application struct {
-		Key   string `json:"key,omitempty"`
-		Admin struct {
-			Password string `json:"password,omitempty"`
-		} `json:"admin,omitempty"`
-	} `json:"application,omitempty"`
-	Launcher       *WebAdminLauncherConfig `json:"launcher,omitempty"`
-	Quests         WebAdminQuestsConfig    `json:"quests"`
-	ServerCodePath string                  `json:"serverCodePath,omitempty"`
+	Launcher *WebAdminLauncherConfig `json:"launcher,omitempty"`
 }
 
 // EQEmuConfigJson is the struct that represents the eqemu_config.json file
@@ -187,8 +165,10 @@ type EQEmuConfigJson struct {
 			LuaModulePaths []string `json:"lua_module_paths,omitempty"`
 		} `json:"directories"`
 	} `json:"server"`
-	WebAdmin *WebAdminConfig `json:"web-admin,omitempty"`
-	Spire    struct {
+	// Preserve the complete legacy section when the game configuration is displayed.
+	WebAdmin       json.RawMessage `json:"web-admin,omitempty"`
+	LegacyWebAdmin WebAdminConfig  `json:"-"`
+	Spire          struct {
 		HttpPort           int  `json:"http_port,omitempty"`
 		DisableAutoUpdates bool `json:"disable_auto_updates,omitempty"` // disable auto updates
 	} `json:"spire,omitempty"`
@@ -216,7 +196,11 @@ func (e *Config) Get() (EQEmuConfigJson, error) {
 	if err := json.Unmarshal(body, &config); err != nil {
 		return EQEmuConfigJson{}, err
 	}
-	e.setConfigDefaults(&config)
+	if len(config.WebAdmin) != 0 {
+		if err := json.Unmarshal(config.WebAdmin, &config.LegacyWebAdmin); err != nil {
+			return EQEmuConfigJson{}, err
+		}
+	}
 	e.cachedConfig = &config
 	e.cachedPath = path
 	e.lastModifiedTime = stat.ModTime()
@@ -231,17 +215,6 @@ func (e *Config) Exists() bool {
 
 // Save will save the config to the eqemu_config.json file
 func (e *Config) Save(c EQEmuConfigJson) error {
-	if c.WebAdmin != nil && c.WebAdmin.Discord != nil {
-		if len(c.WebAdmin.Discord.CrashLogWebhook) == 0 {
-			c.WebAdmin.Discord = nil
-		}
-		if c.WebAdmin.Launcher != nil {
-			if c.WebAdmin.Launcher.MinZoneProcesses == 0 {
-				c.WebAdmin.Launcher.MinZoneProcesses = 10
-			}
-		}
-	}
-
 	file, err := json.MarshalIndent(c, "", " ")
 	if err != nil {
 		return err
@@ -258,37 +231,4 @@ func (e *Config) Save(c EQEmuConfigJson) error {
 	e.cachedConfig = nil
 
 	return nil
-}
-
-// Apply defaults in memory so reading a game config never rewrites it.
-func (e *Config) setConfigDefaults(c *EQEmuConfigJson) {
-	if c.WebAdmin == nil {
-		e.logger.Debug().Msg("Setting default web-admin config")
-		c.WebAdmin = &WebAdminConfig{
-			Quests: WebAdminQuestsConfig{
-				HotReload: true,
-			},
-		}
-	}
-	if c.WebAdmin.Launcher == nil {
-		e.logger.Debug().Msg("Setting default web-admin launcher config")
-		c.WebAdmin.Launcher = &WebAdminLauncherConfig{
-			RunSharedMemory:             true,
-			RunLoginserver:              false,
-			RunQueryServ:                false,
-			RunUcs:                      true,
-			MinZoneProcesses:            10,
-			UpdateOpcodesOnStart:        true,
-			DeleteLogFilesOlderThanDays: 7,
-		}
-	}
-	if c.WebAdmin.Launcher.MinZoneProcesses == 0 {
-		e.logger.Debug().Msg("Setting default web-admin launcher min zone processes")
-		c.WebAdmin.Launcher.MinZoneProcesses = 10
-	}
-	if c.WebAdmin.Version == "" {
-		e.logger.Debug().Msg("Setting default web-admin config version")
-		c.WebAdmin.Version = "1.0.0"
-		c.WebAdmin.Launcher.RunUcs = true
-	}
 }

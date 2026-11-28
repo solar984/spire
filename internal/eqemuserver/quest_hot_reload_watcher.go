@@ -1,302 +1,143 @@
 package eqemuserver
 
 import (
+	"context"
+	"path/filepath"
+	"strings"
+	"time"
+
 	"github.com/Akkadius/spire/internal/database"
 	"github.com/Akkadius/spire/internal/env"
-	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/models"
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"github.com/Akkadius/spire/internal/rfsnotify"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/fsnotify/fsnotify"
-	"log"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strings"
-	"time"
 )
 
 type QuestHotReloadWatcher struct {
-	logger       *logger.AppLogger
-	serverconfig *eqemuserverconfig.Config
-	pathmgmt     *pathmgmt.PathManagement
-	serverApi    *Client
-	db           *database.Resolver
-
-	// properties
-	configLastModified time.Time
-	isRunning          bool
-	watcher            *rfsnotify.RWatcher
-	zones              []models.Zone
+	logger    *logger.AppLogger
+	pathmgmt  *pathmgmt.PathManagement
+	serverApi *Client
+	db        *database.Resolver
 }
 
-func NewQuestHotReloadWatcher(
-	logger *logger.AppLogger,
-	serverconfig *eqemuserverconfig.Config,
-	pathmgmt *pathmgmt.PathManagement,
-	serverApi *Client,
-	db *database.Resolver,
-) *QuestHotReloadWatcher {
-	l := &QuestHotReloadWatcher{
-		logger:       logger,
-		serverconfig: serverconfig,
-		pathmgmt:     pathmgmt,
-		serverApi:    serverApi,
-		db:           db,
-	}
-
-	return l
+func NewQuestHotReloadWatcher(log *logger.AppLogger, paths *pathmgmt.PathManagement, client *Client, db *database.Resolver) *QuestHotReloadWatcher {
+	return &QuestHotReloadWatcher{logger: log, pathmgmt: paths, serverApi: client, db: db}
 }
 
 func (l *QuestHotReloadWatcher) Run() {
 	if !env.IsAppEnvLocal() {
 		return
 	}
-
-	l.loadZones()
-
-	go func(l *QuestHotReloadWatcher) {
-		l.Process()
-	}(l)
+	var zones []models.Zone
+	_ = l.db.GetEqemuDb().Find(&zones).Error
+	names := make(map[string]bool, len(zones))
+	for _, z := range zones {
+		names[z.ShortName.String] = true
+	}
+	go l.watch(context.Background(), processLoopTimer, names, l.serverApi.ReloadQuestsForZone)
 }
 
-// Process runs the process loop for the QuestHotReloadWatcher
-// It only does anything if the server has the QuestHotReloadWatcher set to run
-func (l *QuestHotReloadWatcher) Process() {
+func (l *QuestHotReloadWatcher) watch(ctx context.Context, interval time.Duration, zones map[string]bool, reload func(string) error) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	var watcher *rfsnotify.RWatcher
+	var events <-chan fsnotify.Event
+	var failures <-chan error
+	var root string
+	pending := make(map[string]bool)
+	var lastReload time.Time
+	stop := func() {
+		if watcher != nil {
+			watcher.Close()
+			watcher, events, failures = nil, nil, nil
+			clear(pending)
+			l.logger.Info().Any("watching", root).Msg("Stopped quest watcher")
+		}
+	}
+	defer stop()
+	refresh := func() {
+		cfg, err := spireconfig.Load()
+		if err != nil {
+			stop()
+			l.logger.Debug().Err(err).Msg("Cannot read quest watcher setting")
+			return
+		}
+		if !cfg.Quests.HotReload {
+			stop()
+			return
+		}
+		if watcher != nil {
+			return
+		}
+		root, err = filepath.EvalSymlinks(l.pathmgmt.GetQuestsDir())
+		if err == nil {
+			watcher, err = rfsnotify.NewWatcher()
+			if err == nil {
+				err = watcher.AddRecursive(root)
+			}
+		}
+		if err != nil {
+			stop()
+			l.logger.Debug().Err(err).Msg("Cannot watch quest directory")
+			return
+		}
+		events, failures = watcher.Events, watcher.Errors
+		l.logger.Info().Any("watching", root).Msg("Started quest watcher")
+	}
+	refresh()
 	for {
-		now := time.Now()
-		stat, err := os.Stat(l.pathmgmt.GetEQEmuServerConfigFilePath())
-		if err != nil {
-			l.logger.Debug().
-				Any("error", err.Error()).
-				Any("isRunning", l.isRunning).
-				Msg("Error getting server config file stat")
-		}
-
-		l.logger.DebugVvv().
-			Any("configStatTime", time.Now().Sub(now).String()).
-			Any("configLastModified", l.configLastModified).
-			Any("isRunning", l.isRunning).
-			Msg("Main QuestHotReloadWatcher process loop")
-
-		if err == nil && stat.ModTime().After(l.configLastModified) {
-			l.configLastModified = stat.ModTime()
-			l.loadServerConfig()
-			l.logger.Info().Any("watching", l.pathmgmt.GetQuestsDir()).Msg("Detected server config change, reloading watcher")
-			l.logger.Debug().
-				Any("configLastModified", l.configLastModified).
-				Any("statTime", time.Now().Sub(now).String()).
-				Any("isRunning", l.isRunning).
-				Msg("Detected server config change")
-		}
-
-		if l.isRunning && l.watcher == nil {
-			go func(l *QuestHotReloadWatcher) {
-				l.Start()
-			}(l)
-		}
-
-		if !l.isRunning && l.watcher != nil {
-			l.Stop()
-		}
-
-		time.Sleep(processLoopTimer)
-	}
-}
-
-// loadServerConfig loads the server config
-// this is called on startup and when the server config changes
-func (l *QuestHotReloadWatcher) loadServerConfig() {
-	cfg, _ := l.serverconfig.Get()
-	l.isRunning = cfg.WebAdmin.Quests.HotReload
-}
-
-func (l *QuestHotReloadWatcher) Stop() {
-	l.logger.Info().Any("watching", l.pathmgmt.GetQuestsDir()).Msg("Stopping Quest Hot Reload Watcher")
-
-	if l.watcher != nil {
-		err := l.watcher.Close()
-		if err != nil {
-			l.logger.Debug().
-				Any("error", err.Error()).
-				Msg("Error closing watcher")
-		} else {
-			l.watcher = nil
-		}
-	}
-}
-
-func (l *QuestHotReloadWatcher) Start() {
-	var err error
-
-	// Create new watcher.
-	l.watcher, err = rfsnotify.NewWatcher()
-	if err != nil {
-		l.logger.Debug().
-			Any("error", err.Error()).
-			Msg("Error creating watcher")
-		return
-	}
-
-	defer l.watcher.Close()
-
-	var fileSizes map[string]int
-
-	done := make(chan bool)
-
-	// Start listening for events.
-	go func(l *QuestHotReloadWatcher) {
-		for {
-			if l.watcher == nil {
-				return
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			refresh()
+			// Titanium world ignores reloads less than one second apart.
+			if time.Since(lastReload) <= time.Second {
+				continue
 			}
-
-			select {
-			case event, ok := <-l.watcher.Events:
-				if !ok {
-					return
+			for zone := range pending {
+				if pending["all"] {
+					zone = "all"
+					clear(pending)
+				} else {
+					delete(pending, zone)
 				}
-
-				// if event is create or write
-				if event.Op == fsnotify.Create || event.Op == fsnotify.Write {
-					if fileSizes == nil {
-						fileSizes = make(map[string]int)
-					}
-
-					// initialize key if it doesn't exist
-					if _, ok := fileSizes[event.Name]; !ok {
-						fileSizes[event.Name] = 0
-					}
-
-					// get file size and store it
-					fileInfo, err := os.Stat(event.Name)
-					if err != nil {
-						l.logger.Debug().Any("error", err.Error()).Msg("Error getting file info")
-						break
-					}
-
-					if fileInfo.Size() == 0 {
-						l.logger.Debug().Any("file", event.Name).Msg("File size is 0, skipping")
-						break
-					}
-
-					if _, ok := fileSizes[event.Name]; ok {
-						l.logger.Debug().
-							Any("current", fileSizes[event.Name]).
-							Any("new", int(fileInfo.Size())).
-							Any("file", event.Name).
-							Msg("File size comparison")
-						if fileSizes[event.Name] == int(fileInfo.Size()) {
-							l.logger.Debug().Any("file", event.Name).Msg("File size is the same, skipping reload")
-							break
-						}
-					}
-
-					fileSizes[event.Name] = int(fileInfo.Size())
-
-					err = l.reloadQuestForFile(event.Name)
-					if err != nil {
-						l.logger.Debug().
-							Any("error", err.Error()).
-							Any("file", event.Name).
-							Msg("Error reloading quest")
-					}
+				if err := reload(zone); err != nil {
+					l.logger.Debug().Err(err).Any("zone", zone).Msg("Quest reload failed")
+				} else {
+					l.logger.Info().Any("zone", zone).Msg("Requested quest reload")
 				}
-
-			case err, ok := <-l.watcher.Errors:
-				if !ok {
-					l.logger.Info().Any("watching", l.pathmgmt.GetQuestsDir()).Msg("Watcher error, closing watcher")
-					if l.watcher != nil {
-						l.watcher.Close()
-					}
-					l.watcher = nil
-					return
-				}
-				log.Println("error:", err)
+				lastReload = time.Now()
+				break
 			}
-		}
-	}(l)
-
-	l.logger.Info().Any("watching", l.pathmgmt.GetQuestsDir()).Msg("Starting Quest Hot Reload Watcher")
-
-	// walk the path and add all files to the file sizes map
-	err = filepath.Walk(l.pathmgmt.GetQuestsDir(), func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if !info.IsDir() {
-			if fileSizes == nil {
-				fileSizes = make(map[string]int)
+		case event, ok := <-events:
+			if !ok {
+				stop()
+				continue
 			}
-
-			if _, ok := fileSizes[path]; !ok {
-				fileSizes[path] = 0
+			if event.Op&(fsnotify.Create|fsnotify.Write) == 0 {
+				continue
 			}
-
-			fileSizes[path] = int(info.Size())
-		}
-
-		return nil
-	})
-
-	if l.watcher == nil {
-		l.logger.Debug().Any("watching", l.pathmgmt.GetQuestsDir()).Msg("Watcher is nil, returning")
-		return
-	}
-
-	// Add a path.
-	err = l.watcher.AddRecursive(l.pathmgmt.GetQuestsDir())
-	if err != nil {
-		l.logger.Debug().
-			Any("error", err.Error()).
-			Msg("Error adding path to watcher")
-	}
-
-	<-done
-}
-
-func (l *QuestHotReloadWatcher) reloadQuestForFile(name string) error {
-	// /home/eqemu/server/quests/halas/zone_controller.pl
-	// get the zone name from the path, traverse from the end
-	parts := strings.Split(name, filepath.Join(string(os.PathSeparator)))
-	folderName := parts[len(parts)-2]
-
-	var zone models.Zone
-	for _, z := range l.zones {
-		if z.ShortName.String == folderName {
-			zone = z
-			break
-		}
-	}
-
-	if zone.ID == 0 {
-		// regex string match name against "lua_modules" "plugins" "global"
-		// if match, reload all quests
-		regex := "lua_modules|plugins|global"
-		if matched, _ := regexp.MatchString(regex, name); matched {
-			l.logger.Info().Any("file", name).Msg("Reloading all quests")
-			err := l.serverApi.ReloadQuestsForZone("all")
+			rel, err := filepath.Rel(root, event.Name)
 			if err != nil {
-				return err
+				continue
 			}
+			folder, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
+			switch {
+			case folder == "global" || folder == "plugins" || folder == "lua_modules":
+				pending["all"] = true
+			case zones[folder]:
+				pending[folder] = true
+			}
+		case err, ok := <-failures:
+			if !ok {
+				stop()
+				continue
+			}
+			l.logger.Debug().Err(err).Msg("Quest watcher error")
 		}
 	}
-
-	if zone.ID > 0 {
-		l.logger.Info().Any("file", name).Any("zone", zone.ShortName.String).Msg("Reloading quests")
-		err := l.serverApi.ReloadQuestsForZone(zone.ShortName.String)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (l *QuestHotReloadWatcher) loadZones() {
-	var results []models.Zone
-	_ = l.db.GetEqemuDb().Find(&results).Error
-	l.zones = results
 }

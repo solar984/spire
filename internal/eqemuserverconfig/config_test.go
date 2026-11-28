@@ -38,8 +38,8 @@ func TestGetPreservesTitaniumConfig(t *testing.T) {
 		if cfg.Server.World.Shortname != "titanium" {
 			t.Fatalf("read %d: got world shortname %q", read, cfg.Server.World.Shortname)
 		}
-		if cfg.WebAdmin == nil || cfg.WebAdmin.Launcher == nil || cfg.WebAdmin.Launcher.MinZoneProcesses != 10 {
-			t.Fatalf("read %d: missing launcher defaults", read)
+		if cfg.WebAdmin != nil {
+			t.Fatalf("read %d: unexpected web-admin section", read)
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {

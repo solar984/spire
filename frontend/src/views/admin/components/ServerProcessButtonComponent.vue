@@ -39,7 +39,7 @@
       <template v-slot:body>
 
         <div style="width: 500px">
-          <LauncherOptions :launcherConfig="launcher" v-if="!preflight"/>
+          <LauncherOptions :launcherConfig="launcher" @saved="launcher = $event" v-if="!preflight"/>
         </div>
 
         <!-- Preflight Checks -->
@@ -167,7 +167,7 @@
         <div style="width: 500px">
           <p class="pt-3 pb-3">Are you sure you want to restart your server?</p>
 
-          <LauncherOptions :launcherConfig="launcher"/>
+          <LauncherOptions :launcherConfig="launcher" @saved="launcher = $event"/>
 
           <table class="eq-table bordered mb-0">
             <thead class="eq-table-floating-header">

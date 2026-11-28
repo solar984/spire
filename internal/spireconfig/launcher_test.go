@@ -78,3 +78,50 @@ func TestSetLauncherStart(t *testing.T) {
 		t.Fatal("a failed Start rewrote the config")
 	}
 }
+
+func TestIndependentInstanceEdits(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	dir := filepath.Join(home, "spire")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	sample, err := os.ReadFile("../../spire_config.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := strings.Replace(string(sample), `"encryption_key": ""`, `"encryption_key": "`+strings.Repeat("12", 32)+`"`, 1)
+	if err := os.WriteFile(filepath.Join(dir, "spire_config.json"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil || !reflect.DeepEqual(cfg.Launcher, defaultLauncher()) || !cfg.Quests.HotReload {
+		t.Fatal("shipped defaults disagree with loader", err)
+	}
+	changes := []func() error{
+		func() error { return SetLauncherStart(true) },
+		func() error { return SetQuestHotReload(false) },
+		func() error {
+			return SetLauncherOptions(map[string]json.RawMessage{"run_loginserver": json.RawMessage("false")})
+		},
+		func() error {
+			return SetLauncherOptions(map[string]json.RawMessage{"min_zone_processes": json.RawMessage("2")})
+		},
+	}
+	start := make(chan struct{})
+	results := make(chan error, len(changes))
+	for _, change := range changes {
+		go func() { <-start; results <- change() }()
+	}
+	close(start)
+	for range changes {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg, err = Load()
+	if err != nil || !cfg.LauncherStart || cfg.Quests.HotReload || cfg.Launcher.RunLoginserver || cfg.Launcher.MinZoneProcesses != 2 {
+		t.Fatal("concurrent updates lost an option", err)
+	}
+}

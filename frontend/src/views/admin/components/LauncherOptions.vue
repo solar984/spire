@@ -2,6 +2,7 @@
   <div>
 
 
+    <fieldset :key="formVersion" :disabled="saving || !ready">
     <table
       class="eq-table bordered mb-0"
     >
@@ -19,21 +20,8 @@
             class="d-inline-block mr-3"
             :true-value="true"
             :false-value="false"
-            v-model="launcher.updateOpcodesOnStart"
-            @change="saveLauncherOptions()"
-          />
-          Update Server Patches (Opcodes) On Start)
-        </td>
-      </tr>
-      <tr>
-        <td>
-          <eq-checkbox
-            :fade-when-not-true="true"
-            class="d-inline-block mr-3"
-            :true-value="true"
-            :false-value="false"
-            v-model="launcher.runSharedMemory"
-            @change="saveLauncherOptions()"
+            :value="launcher.runSharedMemory"
+            @input="saveOption('runSharedMemory', $event)"
           />
           Run Shared Memory (Recommended)
         </td>
@@ -45,8 +33,8 @@
             class="d-inline-block mr-3"
             :true-value="true"
             :false-value="false"
-            v-model="launcher.runUcs"
-            @change="saveLauncherOptions()"
+            :value="launcher.runUcs"
+            @input="saveOption('runUcs', $event)"
           />
           Run UCS (Optional)
         </td>
@@ -58,8 +46,8 @@
             class="d-inline-block mr-3"
             :true-value="true"
             :false-value="false"
-            v-model="launcher.runLoginserver"
-            @change="saveLauncherOptions()"
+            :value="launcher.runLoginserver"
+            @input="saveOption('runLoginserver', $event)"
           />
           Run Loginserver (Optional)
         </td>
@@ -71,8 +59,8 @@
             class="d-inline-block mr-3"
             :true-value="true"
             :false-value="false"
-            v-model="launcher.runQueryServ"
-            @change="saveLauncherOptions()"
+            :value="launcher.runQueryServ"
+            @input="saveOption('runQueryServ', $event)"
           />
           Run QueryServ (Optional)
         </td>
@@ -88,7 +76,8 @@
         <!-- Prop `add-on-change` is needed to enable adding tags vie the `change` event -->
         <b-form-tags
           id="tags-component-select"
-          v-model="staticZones"
+          :value="staticZones"
+          @input="saveOption('staticZones', $event.join(','))"
           size="lg"
           tag-pills
           variant="success"
@@ -100,7 +89,7 @@
             <ul v-if="tags.length > 0" class="list-inline d-inline-block mb-2">
               <li v-for="tag in tags" :key="tag" class="list-inline-item">
                 <b-form-tag
-                  @remove="removeTag(tag); saveLauncherOptions()"
+                  @remove="removeTag(tag)"
                   :title="tag"
                   :disabled="disabled"
                   variant="success"
@@ -111,7 +100,6 @@
             <b-form-select
               v-bind="inputAttrs"
               v-on="inputHandlers"
-              @change="saveLauncherOptions()"
               :disabled="disabled || availableOptions.length === 0"
               :options="availableOptions"
               class="mr-3"
@@ -142,8 +130,8 @@
         </div>
         <b-form-input
           type="number"
-          v-model.number="launcher.minZoneProcesses"
-          @change="saveLauncherOptions()"
+          :value="launcher.minZoneProcesses"
+          @change="saveOption('minZoneProcesses', Number($event))"
         />
       </div>
 
@@ -159,12 +147,14 @@
         </div>
         <b-form-input
           type="number"
-          v-model.number="launcher.deleteLogFilesOlderThanDays"
-          @change="saveLauncherOptions()"
+          :value="launcher.deleteLogFilesOlderThanDays"
+          @change="saveOption('deleteLogFilesOlderThanDays', Number($event))"
         />
       </div>
 
     </div>
+    </fieldset>
+    <div v-if="error" role="alert" class="text-danger">{{ error }}</div>
   </div>
 </template>
 
@@ -179,70 +169,38 @@ export default {
   props: ['launcherConfig'],
   data() {
     return {
-      launcher: {
-        runSharedMemory: false,
-        runLoginserver: false,
-        runQueryServ: false,
-        runUcs: true,
-        updateOpcodesOnStart: true,
-        staticZones: ""
-      },
-
-      staticZones: [],
-      availableZoneOptions: []
+      availableZoneOptions: [],
+      saving: false,
+      formVersion: 0,
+      error: ""
     }
   },
   async created() {
-    this.launcher = this.launcherConfig
-
-    if (this.launcher.staticZones && this.launcher.staticZones.length > 0) {
-      this.staticZones = this.launcher.staticZones.split(",")
-    }
-
-    if (typeof this.launcher.updateOpcodesOnStart === 'undefined') {
-      this.launcher.updateOpcodesOnStart = true
-    }
-
-    if (typeof this.launcher.deleteLogFilesOlderThanDays !== 'undefined' && this.launcher.deleteLogFilesOlderThanDays === 0) {
-      this.launcher.deleteLogFilesOlderThanDays = 7
-    }
-
-    if (typeof this.launcher.runUcs === 'undefined') {
-      this.launcher.runUcs = true
-    }
-
-    // zone options
-    let options = []
     const zones = await Zones.getZones()
-    for (let z of zones) {
-      options.push(z.short_name)
-    }
-    this.availableZoneOptions = options
-  },
-  watch: {
-    launcherConfig: function (newValue) {
-      this.launcher = newValue
-    }
+    this.availableZoneOptions = zones.map(zone => zone.short_name)
   },
   computed: {
+    launcher() { return this.launcherConfig },
+    ready() { return typeof this.launcher.minZoneProcesses === 'number' },
+    staticZones() { return this.launcher.staticZones ? this.launcher.staticZones.split(',') : [] },
     availableOptions() {
-      return this.availableZoneOptions.filter(opt => this.staticZones.indexOf(opt) === -1)
+      return this.availableZoneOptions.filter(opt => !this.staticZones.includes(opt))
     }
   },
   methods: {
-    saveLauncherOptions() {
-      setTimeout(async () => {
-        if (this.staticZones && this.staticZones.length > 0) {
-          this.launcher.staticZones = this.staticZones.join(",")
-        }
-
-        try {
-          await SpireApi.v1().post('admin/launcherconfig', this.launcher)
-        } catch (e) {
-          console.log(e)
-        }
-
-      }, 100)
+    async saveOption(name, value) {
+      if (this.saving || value === this.launcher[name]) return
+      this.saving = true
+      this.error = ""
+      try {
+        const r = await SpireApi.v1().post('admin/launcherconfig', { [name]: value })
+        this.$emit('saved', r.data)
+      } catch (e) {
+        this.formVersion++
+        this.error = e.response?.data || "Could not save launcher option"
+      } finally {
+        this.saving = false
+      }
     }
   }
 }

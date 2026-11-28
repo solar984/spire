@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <eq-window title="Quest Hot Reload Settings" v-if="configExists()">
+    <eq-window title="Quest Hot Reload Settings" v-if="hotReload !== null">
 
       <div class="row">
         <div class="col-3 text-right mt-3">
@@ -27,8 +27,10 @@
             class="d-inline-block"
             :true-value="true"
             :false-value="false"
-            v-model="config['web-admin'].quests.hotReload"
-            @input="toggleHRM"
+            :key="toggleVersion"
+            :value="hotReload"
+            :disabled="saving ? 1 : 0"
+            @input="saveHotReload"
           />
         </div>
         <div class="col-9">
@@ -47,7 +49,7 @@
     <eq-window
       title="Hot Reload Rule Settings"
       class="mt-5"
-      v-if="configExists()"
+      v-if="hotReload !== null"
     >
       <table
         class="eq-table eq-highlight-rows bordered log-settings mt-3"
@@ -120,7 +122,9 @@ export default {
   components: { InfoErrorBanner, EqCheckbox, EqWindow },
   data() {
     return {
-      config: {},
+      hotReload: null,
+      saving: false,
+      toggleVersion: 0,
       rules: [],
 
       // notification / errors
@@ -133,33 +137,27 @@ export default {
     this.loadConfig()
   },
   methods: {
-    configExists() {
-      return this.config &&
-        Object.keys(this.config).length > 0 &&
-        this.config['web-admin'] &&
-        this.config['web-admin'].quests &&
-        typeof this.config['web-admin'].quests.hotReload !== "undefined"
-    },
-
-    async toggleHRM() {
+    async saveHotReload(enabled) {
+      this.saving = true
+      this.error = ""
       try {
-        const r = await SpireApi.v1().post("admin/serverconfig", this.config)
-        if (r.status === 200) {
-          this.config = r.data
-          this.notification = "Server configuration updated with hot reload settings!"
-        }
+        const r = await SpireApi.v1().post("admin/questconfig", { hot_reload: enabled })
+        this.hotReload = r.data.hot_reload
+        this.notification = enabled ? "Quest watcher enabled" : "Quest watcher disabled"
       } catch (e) {
-        // error notify
-        if (e.response && e.response.data && e.response.data.error) {
-          this.error = e.response.data.error
-        }
+        this.toggleVersion++
+        this.error = e.response?.data || "Could not save the quest watcher setting"
+      } finally {
+        this.saving = false
       }
     },
 
     async loadConfig() {
-      const r = await SpireApi.v1().get("admin/serverconfig")
-      if (r.status === 200) {
-        this.config = r.data
+      try {
+        const r = await SpireApi.v1().get("admin/questconfig")
+        this.hotReload = r.data.hot_reload
+      } catch (e) {
+        this.error = "Could not load the quest watcher setting"
       }
     },
 
@@ -192,12 +190,6 @@ export default {
           this.notification = `Updated rule (${e.ruleset_id}) [${e.rule_name}] to value (${e.rule_value})!`
           this.loadRules()
 
-          const r = await SpireApi.v1().post("eqemuserver/reload/rules")
-          if (r.status === 200) {
-            setTimeout(() => {
-              this.notification = "Server rules reloaded in-game!"
-            }, 1000)
-          }
         }
       } catch (e) {
         // error notify

@@ -79,10 +79,16 @@ func (m *RWatcher) Close() error {
 }
 
 func (m *RWatcher) start() {
+	defer m.fsnotify.Close()
+	defer close(m.Events)
+	defer close(m.Errors)
 	for {
 		select {
 
-		case e := <-m.fsnotify.Events:
+		case e, ok := <-m.fsnotify.Events:
+			if !ok {
+				return
+			}
 			s, err := os.Stat(e.Name)
 			if err == nil && s != nil && s.IsDir() {
 				if e.Op&fsnotify.Create != 0 {
@@ -94,15 +100,23 @@ func (m *RWatcher) start() {
 			if e.Op&fsnotify.Remove != 0 {
 				m.fsnotify.Remove(e.Name)
 			}
-			m.Events <- e
+			select {
+			case m.Events <- e:
+			case <-m.done:
+				return
+			}
 
-		case e := <-m.fsnotify.Errors:
-			m.Errors <- e
+		case e, ok := <-m.fsnotify.Errors:
+			if !ok {
+				return
+			}
+			select {
+			case m.Errors <- e:
+			case <-m.done:
+				return
+			}
 
 		case <-m.done:
-			m.fsnotify.Close()
-			close(m.Events)
-			close(m.Errors)
 			return
 		}
 	}
