@@ -2,92 +2,38 @@ package pathmgmt
 
 import (
 	"errors"
-	"github.com/Akkadius/spire/internal/env"
-	"github.com/Akkadius/spire/internal/logger"
-	"log"
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/Akkadius/spire/internal/spireconfig"
 )
 
 type PathManagement struct {
-	logger     *logger.AppLogger
-	serverPath string
-	debugging  bool
+	eqemuConfigPath string
 }
 
-func NewPathManagement(logger *logger.AppLogger) *PathManagement {
-	m := &PathManagement{
-		logger:    logger,
-		debugging: env.GetInt("PATH_MGMT_DEBUG", "0") == 1,
-	}
-
-	return m
+func NewPathManagement(config spireconfig.Config) *PathManagement {
+	return &PathManagement{eqemuConfigPath: config.EQEmuConfigPath}
 }
 
-const eqemuConfigFileName = "eqemu_config.json"
-
-// SetServerPath sets the server path
-// this is typically set by the installer
-// this is not used by the server
+// SetServerPath lets the standalone EQEmu installer choose its target.
 func (m *PathManagement) SetServerPath(serverPath string) {
-	m.serverPath = serverPath
+	m.eqemuConfigPath = filepath.Join(serverPath, "eqemu_config.json")
 }
 
 func (m *PathManagement) GetEQEmuServerPath() string {
-	// this is typically set by the installer
-	// this is not used by the server
-	if m.serverPath != "" {
-		return m.serverPath
-	}
-
-	// get current path
-	cwd, err := os.Getwd()
-	if err != nil {
-		log.Println(err)
-	}
-
-	// first detect top level config
-	topLevelPath := filepath.Join(cwd, eqemuConfigFileName)
-	if _, err := os.Stat(topLevelPath); err == nil {
-		m.debug("top level config path found @ [%v]", topLevelPath)
-		return filepath.Dir(topLevelPath)
-	}
-
-	// second detect one level up (we're in bin folder)
-	parentLevelPath := filepath.Join(cwd, "..", eqemuConfigFileName)
-	if _, err := os.Stat(parentLevelPath); err == nil {
-		m.debug("parent level config path found @ [%v]", parentLevelPath)
-		return filepath.Dir(parentLevelPath)
-	}
-
-	m.debug("server path not found...")
-
-	return ""
+	return filepath.Dir(m.eqemuConfigPath)
 }
 
 func (m *PathManagement) GetEQEmuServerConfigFilePath() string {
-	path := filepath.Join(m.GetEQEmuServerPath(), eqemuConfigFileName)
-	if _, err := os.Stat(path); err == nil {
-		m.debug("found @ [%v]", path)
-		return path
-	}
-
-	m.debug("path not found...")
-
-	return ""
+	return m.eqemuConfigPath
 }
 
 const loginConfigFile = "login.json"
 
 func (m *PathManagement) GetEqemuLoginServerConfigPath() string {
 	return filepath.Join(m.GetEQEmuServerPath(), loginConfigFile)
-}
-
-func (m *PathManagement) debug(msg string, a ...interface{}) {
-	if m.debugging {
-		m.logger.Debug().Msgf(msg, a...)
-	}
 }
 
 const (

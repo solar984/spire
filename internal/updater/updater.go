@@ -11,6 +11,7 @@ import (
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/pathmgmt"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/unzip"
 	"github.com/google/go-github/v41/github"
 	"github.com/mattn/go-isatty"
@@ -33,9 +34,13 @@ type Updater struct {
 }
 
 // NewUpdater creates a new updater service
-func NewUpdater(packageJson []byte) *Updater {
+func NewUpdater(packageJson []byte) (*Updater, error) {
+	config, err := spireconfig.Load()
+	if err != nil {
+		return nil, err
+	}
 	appLogger := logger.ProvideAppLogger()
-	pathmgr := pathmgmt.NewPathManagement(appLogger)
+	pathmgr := pathmgmt.NewPathManagement(config)
 	return &Updater{
 		packageJson: packageJson,
 		logger:      appLogger,
@@ -44,7 +49,7 @@ func NewUpdater(packageJson []byte) *Updater {
 			pathmgr,
 		),
 		unzipper: unzip.NewUnzipper(appLogger),
-	}
+	}, nil
 }
 
 // EnvResponse is the response from the env endpoint

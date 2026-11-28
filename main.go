@@ -27,7 +27,11 @@ func main() {
 
 	// self update service
 	if len(os.Args) == 1 {
-		if updater.NewUpdater(packageJson).CheckForUpdates(true) {
+		u, err := updater.NewUpdater(packageJson)
+		if err != nil {
+			Fatal(err)
+		}
+		if u.CheckForUpdates(true) {
 			os.Exit(0)
 		}
 	}
@@ -68,8 +72,8 @@ func Fatal(err error) {
 	if len(os.Args) == 1 {
 		fmt.Print("Automatically shutting down in 10 seconds...")
 		time.Sleep(10 * time.Second)
-		os.Exit(1)
 	}
+	os.Exit(1)
 }
 
 var (

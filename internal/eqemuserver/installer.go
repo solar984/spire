@@ -50,7 +50,7 @@ func NewInstaller() *Installer {
 
 	// TODO: Clean this up
 	appLogger := logger.ProvideAppLogger()
-	pathmanager := pathmgmt.NewPathManagement(appLogger)
+	pathmanager := &pathmgmt.PathManagement{}
 	i := &Installer{
 		logger:        appLogger,
 		pathmanager:   pathmanager,

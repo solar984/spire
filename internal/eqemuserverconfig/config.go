@@ -5,16 +5,18 @@ import (
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 )
 
 // Config is the struct type
 type Config struct {
-	logger   *logger.AppLogger
-	pathmgmt *pathmgmt.PathManagement
-	config   EQEmuConfigJson
+	logger           *logger.AppLogger
+	pathmgmt         *pathmgmt.PathManagement
+	mu               sync.Mutex
+	cachedConfig     *EQEmuConfigJson
+	cachedPath       string
+	lastModifiedTime time.Time
 }
 
 // NewConfig creates a new Config struct
@@ -195,53 +197,39 @@ type EQEmuConfigJson struct {
 	} `json:"spire,omitempty"`
 }
 
-var cachedConfig *EQEmuConfigJson
-var lastModifiedTime time.Time
-var mutex = &sync.Mutex{}
-
-// Get returns the eqemu config json
-// If the file has been modified since the last read, it will re-read the file
-// We utilize a cache to prevent reading the file on every call
+// Get reads the configured game file and caches the result for this reader.
 func (e *Config) Get() (EQEmuConfigJson, error) {
-	configFile := e.pathmgmt.GetEQEmuServerConfigFilePath()
-	if len(configFile) > 0 {
-		stat, err := os.Stat(configFile)
-		if err != nil {
-			return EQEmuConfigJson{}, err
-		}
+	e.mu.Lock()
+	defer e.mu.Unlock()
 
-		if stat.ModTime().After(lastModifiedTime) || lastModifiedTime.IsZero() {
-			e.logger.Debug().Any("path", configFile).Msg("Reading eqemu config file")
-			body, err := os.ReadFile(e.pathmgmt.GetEQEmuServerConfigFilePath())
-			if err != nil {
-				return EQEmuConfigJson{}, err
-			}
-
-			config := EQEmuConfigJson{}
-			err = json.Unmarshal(body, &config)
-			if err != nil {
-				return EQEmuConfigJson{}, err
-			}
-
-			e.setConfigDefaults(&config)
-
-			lastModifiedTime = stat.ModTime()
-			mutex.Lock()
-			cachedConfig = &config
-			mutex.Unlock()
-
-			return config, nil
-		} else if cachedConfig != nil {
-			return *cachedConfig, nil
-		}
+	path := e.pathmgmt.GetEQEmuServerConfigFilePath()
+	stat, err := os.Stat(path)
+	if err != nil {
+		return EQEmuConfigJson{}, err
 	}
-
-	return EQEmuConfigJson{}, nil
+	if e.cachedConfig != nil && e.cachedPath == path && stat.ModTime().Equal(e.lastModifiedTime) {
+		return *e.cachedConfig, nil
+	}
+	e.logger.Debug().Any("path", path).Msg("Reading eqemu config file")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return EQEmuConfigJson{}, err
+	}
+	var config EQEmuConfigJson
+	if err := json.Unmarshal(body, &config); err != nil {
+		return EQEmuConfigJson{}, err
+	}
+	e.setConfigDefaults(&config)
+	e.cachedConfig = &config
+	e.cachedPath = path
+	e.lastModifiedTime = stat.ModTime()
+	return config, nil
 }
 
 // Exists will return true if the eqemu_config.json file exists
 func (e *Config) Exists() bool {
-	return len(e.pathmgmt.GetEQEmuServerConfigFilePath()) > 0
+	info, err := os.Stat(e.pathmgmt.GetEQEmuServerConfigFilePath())
+	return err == nil && info.Mode().IsRegular()
 }
 
 // Save will save the config to the eqemu_config.json file
@@ -262,13 +250,15 @@ func (e *Config) Save(c EQEmuConfigJson) error {
 		return err
 	}
 
-	path := filepath.Join(e.pathmgmt.GetEQEmuServerPath(), "eqemu_config.json")
+	path := e.pathmgmt.GetEQEmuServerConfigFilePath()
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	err = os.WriteFile(path, file, 0755)
 	if err != nil {
 		return err
 	}
 
-	cachedConfig = &c
+	e.cachedConfig = nil
 
 	return nil
 }

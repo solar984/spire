@@ -164,7 +164,11 @@ func (d *Controller) update(c echo.Context) error {
 	data, _ := d.cache.Get("packageJson")
 	pJson, ok := data.([]byte)
 	if ok {
-		if updater.NewUpdater(pJson).CheckForUpdates(false) {
+		u, err := updater.NewUpdater(pJson)
+		if err != nil {
+			return err
+		}
+		if u.CheckForUpdates(false) {
 			go func() {
 				fmt.Println("Automatically shutting down in 1 second...")
 				time.Sleep(1 * time.Second)

@@ -18,6 +18,7 @@ import (
 	"github.com/Akkadius/spire/internal/permissions"
 	"github.com/Akkadius/spire/internal/questapi"
 	"github.com/Akkadius/spire/internal/spire"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/telnet"
 	"github.com/Akkadius/spire/internal/unzip"
 	"github.com/Akkadius/spire/internal/user"
@@ -38,6 +39,7 @@ var serviceSet = wire.NewSet(
 	clientfiles.NewImporter,
 	eqemuserverconfig.NewConfig,
 	eqemuloginserver.NewConfig,
+	spireconfig.Load,
 	pathmgmt.NewPathManagement,
 	permissions.NewService,
 	pluralize.NewClient,

@@ -40,6 +40,7 @@ import (
 	"github.com/Akkadius/spire/internal/query"
 	"github.com/Akkadius/spire/internal/questapi"
 	"github.com/Akkadius/spire/internal/spire"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/system"
 	"github.com/Akkadius/spire/internal/telnet"
 	"github.com/Akkadius/spire/internal/unzip"
@@ -56,7 +57,11 @@ import (
 
 func InitializeApplication() (App, error) {
 	appLogger := logger.ProvideAppLogger()
-	pathManagement := pathmgmt.NewPathManagement(appLogger)
+	instanceConfig, err := spireconfig.Load()
+	if err != nil {
+		return App{}, err
+	}
+	pathManagement := pathmgmt.NewPathManagement(instanceConfig)
 	config := eqemuserverconfig.NewConfig(appLogger, pathManagement)
 	db, err := provideEQEmuLocalDatabase(config)
 	if err != nil {
@@ -361,7 +366,7 @@ func InitializeApplication() (App, error) {
 	permissionsMiddleware := middleware.NewPermissionsMiddleware(resolver, appLogger, cache, service)
 	requestLogMiddleware := middleware.NewRequestLogMiddleware(client)
 	localUserAuthMiddleware := middleware.NewLocalUserAuthMiddleware(resolver, cache, settings, init)
-	spireAssets := assets.NewSpireAssets(pathManagement, appLogger, unzipper)
+	spireAssets := assets.NewSpireAssets(instanceConfig)
 	router := NewRouter(bootAppControllerGroups, bootCrudControllers, contextMiddleware, readOnlyMiddleware, permissionsMiddleware, requestLogMiddleware, localUserAuthMiddleware, spireAssets)
 	questHotReloadWatcher := eqemuserver.NewQuestHotReloadWatcher(appLogger, config, pathManagement, eqemuserverClient, resolver)
 	server := http.NewServer(appLogger, router, questHotReloadWatcher, launcher, clientManager)
