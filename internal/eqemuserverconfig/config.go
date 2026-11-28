@@ -6,17 +6,16 @@ import (
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"os"
 	"sync"
-	"time"
 )
 
 // Config is the struct type
 type Config struct {
-	logger           *logger.AppLogger
-	pathmgmt         *pathmgmt.PathManagement
-	mu               sync.Mutex
-	cachedConfig     *EQEmuConfigJson
-	cachedPath       string
-	lastModifiedTime time.Time
+	logger       *logger.AppLogger
+	pathmgmt     *pathmgmt.PathManagement
+	mu           sync.Mutex
+	cachedConfig *EQEmuConfigJson
+	cachedPath   string
+	cachedStat   os.FileInfo
 }
 
 // NewConfig creates a new Config struct
@@ -137,9 +136,9 @@ type EQEmuConfigJson struct {
 				Port string `json:"port"`
 			} `json:"tcp,omitempty"`
 			Telnet struct {
-				IP      string `json:"ip"`
-				Port    string `json:"port"`
-				Enabled string `json:"enabled"`
+				IP      string          `json:"ip"`
+				Port    json.RawMessage `json:"port,omitempty"`
+				Enabled json.RawMessage `json:"enabled,omitempty"`
 			} `json:"telnet,omitempty"`
 			Key       string `json:"key"`
 			Shortname string `json:"shortname"`
@@ -183,7 +182,8 @@ func (e *Config) Get() (EQEmuConfigJson, error) {
 	if err != nil {
 		return EQEmuConfigJson{}, err
 	}
-	if e.cachedConfig != nil && e.cachedPath == path && stat.ModTime().Equal(e.lastModifiedTime) {
+	if e.cachedConfig != nil && e.cachedPath == path && os.SameFile(stat, e.cachedStat) &&
+		stat.Size() == e.cachedStat.Size() && stat.ModTime().Equal(e.cachedStat.ModTime()) {
 		return *e.cachedConfig, nil
 	}
 	e.logger.Debug().Any("path", path).Msg("Reading eqemu config file")
@@ -202,7 +202,7 @@ func (e *Config) Get() (EQEmuConfigJson, error) {
 	}
 	e.cachedConfig = &config
 	e.cachedPath = path
-	e.lastModifiedTime = stat.ModTime()
+	e.cachedStat = stat
 	return config, nil
 }
 

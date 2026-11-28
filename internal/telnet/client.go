@@ -2,13 +2,15 @@ package telnet
 
 import (
 	"fmt"
-	"github.com/Akkadius/spire/internal/env"
-	"github.com/Akkadius/spire/internal/logger"
-	"github.com/ziutek/telnet"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Akkadius/spire/internal/env"
+	"github.com/Akkadius/spire/internal/eqemuserverconfig"
+	"github.com/Akkadius/spire/internal/logger"
+	"github.com/ziutek/telnet"
 )
 
 // Client is a telnet client
@@ -16,14 +18,16 @@ type Client struct {
 	debugging bool
 	t         *telnet.Conn
 	logger    *logger.AppLogger
+	config    *eqemuserverconfig.Config
 	mu        sync.Mutex
 }
 
 // NewClient creates a new telnet client
-func NewClient(logger *logger.AppLogger) *Client {
+func NewClient(logger *logger.AppLogger, config *eqemuserverconfig.Config) *Client {
 	return &Client{
 		debugging: env.GetInt("TELNET_DEBUG", "0") >= 3,
 		logger:    logger,
+		config:    config,
 	}
 }
 
@@ -33,11 +37,14 @@ const (
 
 // Connect connects to the telnet server
 func (c *Client) Connect() error {
-	var err error
+	address, err := c.config.WorldTelnetAddress()
+	if err != nil {
+		return c.fail(err)
+	}
 
-	// If the connection is already alive, return early
+	// Reuse a session only while it still points at the configured console.
 	if c.t != nil {
-		if c.isConnectionAlive() {
+		if c.t.RemoteAddr().String() == address && c.isConnectionAlive() {
 			return nil
 		}
 		c.Close()
@@ -48,7 +55,7 @@ func (c *Client) Connect() error {
 		d = 100 * time.Millisecond
 	}
 
-	c.t, err = telnet.DialTimeout("tcp", "127.0.0.1:9000", d)
+	c.t, err = telnet.DialTimeout("tcp4", address, d)
 	if err != nil {
 		return err
 	}

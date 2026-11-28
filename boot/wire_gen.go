@@ -39,7 +39,6 @@ import (
 	"github.com/Akkadius/spire/internal/spire"
 	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/system"
-	"github.com/Akkadius/spire/internal/telnet"
 	"github.com/Akkadius/spire/internal/user"
 	"github.com/Akkadius/spire/internal/websocket"
 	"github.com/gertd/go-pluralize"
@@ -96,8 +95,7 @@ func InitializeApplication() (App, error) {
 	permissionsController := permissions.NewController(resolver, service)
 	userController := user.NewController(resolver, userUser, encrypter)
 	settingsController := spire.NewSettingController(resolver, encrypter, settings)
-	telnetClient := telnet.NewClient(appLogger)
-	eqemuserverClient := eqemuserver.NewClient(telnetClient, appLogger)
+	eqemuserverClient := eqemuserver.NewClient(config, appLogger)
 	clientManager := websocket.NewClientManager(appLogger)
 	crashLogWatcher := eqemuserver.NewCrashLogWatcher(appLogger, config, pathManagement, clientManager)
 	launcher := eqemuserver.NewLauncher(appLogger, config, settings, pathManagement, eqemuserverClient, clientManager, crashLogWatcher)

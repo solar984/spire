@@ -14,7 +14,6 @@ import (
 	"github.com/Akkadius/spire/internal/permissions"
 	"github.com/Akkadius/spire/internal/spire"
 	"github.com/Akkadius/spire/internal/spireconfig"
-	"github.com/Akkadius/spire/internal/telnet"
 	"github.com/Akkadius/spire/internal/user"
 	"github.com/Akkadius/spire/internal/websocket"
 	pluralize "github.com/gertd/go-pluralize"
@@ -38,7 +37,6 @@ var serviceSet = wire.NewSet(
 	user.NewUser,
 	spire.NewSettings,
 	spire.NewInit,
-	telnet.NewClient,
 	eqemuserver.NewClient,
 	backup.NewMysql,
 	websocket.NewHandler,

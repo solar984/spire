@@ -3,28 +3,30 @@ package eqemuserver
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/telnet"
-	"strings"
 )
 
 type Client struct {
-	telnet *telnet.Client
 	logger *logger.AppLogger
 
 	pool                []*telnet.Client
+	mu                  sync.Mutex
 	lastUsedClientIndex int
 }
 
-func NewClient(t *telnet.Client, logger *logger.AppLogger) *Client {
+func NewClient(config *eqemuserverconfig.Config, logger *logger.AppLogger) *Client {
 	poolSize := 50
 	var pool []*telnet.Client
 	for i := 0; i < poolSize; i++ {
-		pool = append(pool, telnet.NewClient(logger))
+		pool = append(pool, telnet.NewClient(logger, config))
 	}
 
 	return &Client{
-		telnet: t,
 		logger: logger,
 		pool:   pool,
 	}
@@ -32,6 +34,8 @@ func NewClient(t *telnet.Client, logger *logger.AppLogger) *Client {
 
 // GetTelnetClient returns a telnet client from the pool
 func (c *Client) GetTelnetClient() *telnet.Client {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.lastUsedClientIndex++
 	if c.lastUsedClientIndex >= len(c.pool) {
 		c.lastUsedClientIndex = 0
