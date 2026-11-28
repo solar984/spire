@@ -5,6 +5,7 @@ import (
 	"github.com/Akkadius/spire/internal/database"
 	"github.com/Akkadius/spire/internal/http/routes"
 	"github.com/Akkadius/spire/internal/models"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/Akkadius/spire/internal/user"
 	"github.com/danilopolani/gocialite"
 	"github.com/dgrijalva/jwt-go"
@@ -16,22 +17,25 @@ import (
 )
 
 type Controller struct {
-	db     *database.Resolver
-	gocial *gocialite.Dispatcher
-	cache  *gocache.Cache
-	user   *user.User
+	db         *database.Resolver
+	signingKey []byte
+	gocial     *gocialite.Dispatcher
+	cache      *gocache.Cache
+	user       *user.User
 }
 
 func NewController(
 	db *database.Resolver,
 	user *user.User,
 	cache *gocache.Cache,
+	config spireconfig.Config,
 ) *Controller {
 	return &Controller{
-		db:     db,
-		cache:  cache,
-		gocial: gocialite.NewDispatcher(),
-		user:   user,
+		signingKey: config.JWTSigningKey(),
+		db:         db,
+		cache:      cache,
+		gocial:     gocialite.NewDispatcher(),
+		user:       user,
 	}
 }
 
@@ -43,7 +47,7 @@ func (a *Controller) Routes() []*routes.Route {
 	}
 }
 
-func createJwtToken(userId string) (string, error) {
+func (a *Controller) createJwtToken(userId string) (string, error) {
 	var err error
 	atClaims := jwt.MapClaims{}
 	atClaims["authorized"] = true
@@ -51,7 +55,7 @@ func createJwtToken(userId string) (string, error) {
 
 	atClaims["exp"] = time.Now().Add(time.Hour * 87600).Unix()
 	at := jwt.NewWithClaims(jwt.SigningMethodHS256, atClaims)
-	token, err := at.SignedString([]byte(os.Getenv("JWT_SECRET_KEY")))
+	token, err := at.SignedString(a.signingKey)
 	if err != nil {
 		return "", err
 	}
@@ -121,7 +125,7 @@ func (a *Controller) githubCallbackHandler(c echo.Context) error {
 		}
 	}
 
-	newToken, _ := createJwtToken(fmt.Sprintf("%v", u.ID))
+	newToken, _ := a.createJwtToken(fmt.Sprintf("%v", u.ID))
 	callbackUrl := fmt.Sprintf("%s/fe-auth-callback?jwt=%s", os.Getenv("VUE_APP_FRONTEND_BASE_URL"), newToken)
 
 	// clear users cache on logging in if exists
@@ -153,7 +157,7 @@ func (a *Controller) login(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "Password invalid"})
 	}
 
-	newToken, _ := createJwtToken(fmt.Sprintf("%v", user.ID))
+	newToken, _ := a.createJwtToken(fmt.Sprintf("%v", user.ID))
 
 	// clear users cache on logging in if exists
 	userKey := fmt.Sprintf("user-%v", user.ID)

@@ -190,10 +190,9 @@ type EQEmuConfigJson struct {
 	} `json:"server"`
 	WebAdmin *WebAdminConfig `json:"web-admin,omitempty"`
 	Spire    struct {
-		EncryptionKey      string `json:"encryption_key,omitempty"`
-		HttpPort           int    `json:"http_port,omitempty"`
-		LauncherStart      bool   `json:"launcher_start"`                 // starts server launcher
-		DisableAutoUpdates bool   `json:"disable_auto_updates,omitempty"` // disable auto updates
+		HttpPort           int  `json:"http_port,omitempty"`
+		LauncherStart      bool `json:"launcher_start"`                 // starts server launcher
+		DisableAutoUpdates bool `json:"disable_auto_updates,omitempty"` // disable auto updates
 	} `json:"spire,omitempty"`
 }
 

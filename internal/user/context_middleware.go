@@ -4,28 +4,31 @@ import (
 	"fmt"
 	"github.com/Akkadius/spire/internal/database"
 	"github.com/Akkadius/spire/internal/models"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"github.com/golang-jwt/jwt"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	gocache "github.com/patrickmn/go-cache"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 )
 
 type ContextMiddleware struct {
-	db    *database.Resolver
-	cache *gocache.Cache
+	signingKey []byte
+	db         *database.Resolver
+	cache      *gocache.Cache
 }
 
 func NewContextMiddleware(
 	db *database.Resolver,
 	cache *gocache.Cache,
+	config spireconfig.Config,
 ) *ContextMiddleware {
 	return &ContextMiddleware{
-		db:    db,
-		cache: cache,
+		signingKey: config.JWTSigningKey(),
+		db:         db,
+		cache:      cache,
 	}
 }
 
@@ -39,7 +42,7 @@ func (m ContextMiddleware) HandleHeader() echo.MiddlewareFunc {
 	return middleware.JWTWithConfig(middleware.JWTConfig{
 		SuccessHandler: m.successHandler,
 		Skipper:        m.skipperHeader,
-		SigningKey:     []byte(os.Getenv("JWT_SECRET_KEY")),
+		SigningKey:     m.signingKey,
 		Claims:         &jwtCustomClaims{},
 	})
 }
@@ -49,7 +52,7 @@ func (m ContextMiddleware) HandleQuerystring() echo.MiddlewareFunc {
 		SuccessHandler: m.successHandler,
 		TokenLookup:    "query:jwt",
 		Skipper:        m.skipperQuery,
-		SigningKey:     []byte(os.Getenv("JWT_SECRET_KEY")),
+		SigningKey:     m.signingKey,
 		Claims:         &jwtCustomClaims{},
 	})
 }

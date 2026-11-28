@@ -8,12 +8,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"github.com/Akkadius/spire/internal/env"
-	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	"github.com/Akkadius/spire/internal/logger"
+	"github.com/Akkadius/spire/internal/spireconfig"
 	"golang.org/x/crypto/argon2"
 	"io"
-	"os"
 	"strings"
 )
 
@@ -26,26 +24,21 @@ type PasswordConfig struct {
 
 type Encrypter struct {
 	logger         *logger.AppLogger
-	serverconfig   *eqemuserverconfig.Config
 	encryptionKey  string
 	passwordConfig *PasswordConfig
 }
 
 func (e *Encrypter) GetEncryptionKey() string {
-	return fmt.Sprintf("%s", e.encryptionKey)
-}
-
-func (e *Encrypter) SetEncryptionKey(encryptionKey string) {
-	e.encryptionKey = encryptionKey
+	return e.encryptionKey
 }
 
 func NewEncrypter(
 	logger *logger.AppLogger,
-	serverconfig *eqemuserverconfig.Config,
+	config spireconfig.Config,
 ) *Encrypter {
-	e := &Encrypter{
-		logger:       logger,
-		serverconfig: serverconfig,
+	return &Encrypter{
+		logger:        logger,
+		encryptionKey: config.EncryptionKey,
 		passwordConfig: &PasswordConfig{
 			time:    1,
 			memory:  64 * 1024,
@@ -53,15 +46,6 @@ func NewEncrypter(
 			keyLen:  32,
 		},
 	}
-
-	e.initializeEncryption()
-	e.encryptionKey = e.loadEncryptionKey()
-
-	if len(e.encryptionKey) == 0 {
-		e.logger.Fatal().Msg("Encryption key is not defined")
-	}
-
-	return e
 }
 
 func (e *Encrypter) Encrypt(text string, keyString string) string {
@@ -128,50 +112,6 @@ func (e *Encrypter) Decrypt(encryptedString string, keyString string) string {
 	}
 
 	return fmt.Sprintf("%s", plaintext)
-}
-
-func (e *Encrypter) loadEncryptionKey() string {
-	if e.serverconfig.Exists() {
-		c, _ := e.serverconfig.Get()
-		if len(c.Spire.EncryptionKey) != 0 {
-			// only if we don't have one predefined already, use the encryption key
-			// as the JWT secret key
-			if len(os.Getenv("JWT_SECRET_KEY")) == 0 {
-				_ = os.Setenv("JWT_SECRET_KEY", c.Spire.EncryptionKey)
-			}
-			e.logger.Debug().Msg("Using eqemu server config encryption key")
-			return c.Spire.EncryptionKey
-		}
-	} else if env.IsEnvLoaded() && len(env.Get("APP_KEY", "")) != 0 {
-		e.logger.Debug().Msg("Using [.env] encryption key")
-		return env.Get("APP_KEY", "")
-	}
-
-	return ""
-}
-
-func (e *Encrypter) initializeEncryption() {
-	if e.serverconfig.Exists() {
-		c, _ := e.serverconfig.Get()
-		if len(c.Spire.EncryptionKey) == 0 {
-			c.Spire.EncryptionKey = e.generateAesKey()
-			e.logger.Info().Any("encryption_key", c.Spire.EncryptionKey).Msg("Initialized new encryption key in EQEmu server config [spire:encryption_key]")
-			_ = e.serverconfig.Save(c)
-		}
-	} else if env.IsEnvLoaded() && len(env.Get("APP_KEY", "")) == 0 {
-		e.logger.Fatal().Msg("APP_KEY in [.env] is not set!")
-	}
-}
-
-func (e *Encrypter) generateAesKey() string {
-	bytes := make([]byte, 32) //generate a random 32 byte key for AES-256
-	if _, err := rand.Read(bytes); err != nil {
-		panic(err.Error())
-	}
-
-	key := hex.EncodeToString(bytes)
-
-	return key
 }
 
 // ComparePassword is used to compare a user-inputted password to a hash to see

@@ -1,4 +1,5 @@
 {
   "eqemu_config_path": "../server/eqemu_config.json",
-  "preview_assets_dir": "preview-assets"
+  "preview_assets_dir": "preview-assets",
+  "encryption_key": ""
 }

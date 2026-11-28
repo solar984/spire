@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -20,43 +21,49 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("missing instance config: got %v", err)
 	}
 
+	key := strings.Repeat("a3", 32)
 	for _, tc := range []struct {
-		name string
-		data string
-		want Config
+		name  string
+		input map[string]string
+		want  Config
 	}{
-		{"defaults", "{}", Config{filepath.Join(home, "server", "eqemu_config.json"), filepath.Join(dir, "preview-assets")}},
-		{"relative paths", `{"eqemu_config_path":"../game/titanium.json","preview_assets_dir":"media"}`, Config{filepath.Join(home, "game", "titanium.json"), filepath.Join(dir, "media")}},
+		{
+			name:  "default paths",
+			input: map[string]string{"encryption_key": key},
+			want:  Config{EQEmuConfigPath: filepath.Join(home, "server", "eqemu_config.json"), PreviewAssetsDir: filepath.Join(dir, "preview-assets"), EncryptionKey: key},
+		},
+		{
+			name:  "relative paths",
+			input: map[string]string{"eqemu_config_path": "../game/titanium.json", "preview_assets_dir": "media", "encryption_key": key},
+			want:  Config{EQEmuConfigPath: filepath.Join(home, "game", "titanium.json"), PreviewAssetsDir: filepath.Join(dir, "media"), EncryptionKey: key},
+		},
+		{
+			name:  "absolute paths",
+			input: map[string]string{"eqemu_config_path": filepath.Join(home, "other.json"), "preview_assets_dir": filepath.Join(home, "other-media"), "encryption_key": key},
+			want:  Config{EQEmuConfigPath: filepath.Join(home, "other.json"), PreviewAssetsDir: filepath.Join(home, "other-media"), EncryptionKey: key},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
+			data, err := json.Marshal(tc.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, data, 0600); err != nil {
 				t.Fatal(err)
 			}
 			got, err := Load()
 			if err != nil || got != tc.want {
-				t.Fatalf("Load() = %+v, %v; want %+v", got, err, tc.want)
+				t.Fatalf("unexpected instance config or load error: %v", err)
 			}
 		})
 	}
 
-	absolute := Config{filepath.Join(home, "other.json"), filepath.Join(home, "other-media")}
-	data, err := json.Marshal(absolute)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := Load(); err != nil || got != absolute {
-		t.Fatalf("absolute paths: got %+v, %v; want %+v", got, err, absolute)
-	}
-
-	for _, invalid := range []string{"{", "null", `{"eqemu_config_path":42}`} {
+	for _, invalid := range []string{"{", "null", `{"eqemu_config_path":42}`, "{}", `{"encryption_key":""}`, `{"encryption_key":"short"}`, `{"encryption_key":"` + strings.Repeat("xy", 32) + `"}`} {
 		if err := os.WriteFile(path, []byte(invalid), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := Load(); err == nil {
-			t.Fatalf("accepted invalid config %q", invalid)
+			t.Fatal("accepted invalid config")
 		}
 	}
 }

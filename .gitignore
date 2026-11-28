@@ -31,6 +31,7 @@ spells_us.txt
 
 eqemu_config.json
 eqemu_config.json*
+spire_config.json
 
 *.syso
 
