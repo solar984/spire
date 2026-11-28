@@ -1,5 +1,4 @@
 .env
-vendor/
 .idea
 spire
 data/
@@ -42,3 +41,6 @@ eqemu-server-installer-linux-amd64
 eqemu-server-installer-windows-amd64.exe
 
 *.old
+
+# Keep all files supplied by go mod vendor, including embedded data.
+!/vendor/**

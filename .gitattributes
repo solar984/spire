@@ -107,3 +107,6 @@ AUTHORS text
 *.woff binary
 *.pyc binary
 *.pdf binary
+
+# Preserve the original bytes of Go dependencies.
+/vendor/** -text
