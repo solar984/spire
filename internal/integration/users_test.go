@@ -11,7 +11,20 @@ import (
 
 func TestSimpleUserCreateWithRelationships(t *testing.T) {
 	c := bootApp()
-	c.DbConnections().SpireMigrate(true)
+	conns := c.DbConnections()
+	var gameSchema, spireSchema string
+	if err := conns.EqemuDb().Raw("SELECT DATABASE()").Scan(&gameSchema).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := conns.SpireDb().Raw("SELECT DATABASE()").Scan(&spireSchema).Error; err != nil {
+		t.Fatal(err)
+	}
+	if gameSchema == spireSchema {
+		t.Fatal("Spire migrations would target the game database")
+	}
+	if err := conns.SpireMigrate(true); err != nil {
+		t.Fatal(err)
+	}
 
 	var user models.User
 	user.UserName = "Akkadius"

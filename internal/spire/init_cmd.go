@@ -1,7 +1,6 @@
 package spire
 
 import (
-	"fmt"
 	"github.com/spf13/cobra"
 )
 
@@ -31,13 +30,13 @@ func NewInitCommand(
 	}
 
 	i.command.PersistentFlags().BoolVarP(&flagAuthEnabled, "auth-enabled", "a", true, "Whether or not Spire has authentication / authorization enabled")
-	i.command.Run = i.Handle
+	i.command.RunE = i.Handle
 
 	return i
 }
 
 // Handle implementation of the Command interface
-func (c *InitCommand) Handle(_ *cobra.Command, args []string) {
+func (c *InitCommand) Handle(_ *cobra.Command, args []string) error {
 	username := args[0]
 	password := args[1]
 
@@ -47,14 +46,11 @@ func (c *InitCommand) Handle(_ *cobra.Command, args []string) {
 		authEnabled = 1
 	}
 
-	err := c.spireinit.InitApp(
+	return c.spireinit.InitApp(
 		&InitAppRequest{
 			AuthEnabled: authEnabled,
 			Username:    username,
 			Password:    password,
 		},
 	)
-	if err != nil {
-		fmt.Println(err)
-	}
 }

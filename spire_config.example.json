@@ -1,6 +1,13 @@
 {
   "eqemu_config_path": "../server/eqemu_config.json",
   "preview_assets_dir": "preview-assets",
+  "database": {
+    "host": "mariadb",
+    "port": 3306,
+    "db": "spire",
+    "username": "spire",
+    "password_file": "db-password"
+  },
   "encryption_key": "",
   "launcher_start": false,
   "launcher": {

@@ -1,6 +1,8 @@
 package database
 
 import (
+	"fmt"
+
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/models"
 	"gorm.io/gorm"
@@ -54,7 +56,9 @@ func (c *Connections) SpireMigrate(drop bool) error {
 	for _, table := range spireTables {
 		if drop {
 			c.logger.Info().Msgf("Dropping table [%v]\n", table.TableName())
-			_ = c.SpireDb().Migrator().DropTable(table)
+			if err := c.SpireDb().Migrator().DropTable(table); err != nil {
+				return fmt.Errorf("drop Spire table %s: %w", table.TableName(), err)
+			}
 		}
 
 		// build migrator instance
@@ -72,7 +76,7 @@ func (c *Connections) SpireMigrate(drop bool) error {
 		// always run migration incase there are schema changes
 		err := migrator.AutoMigrate(table)
 		if err != nil {
-			return err
+			return fmt.Errorf("migrate Spire table %s: %w", table.TableName(), err)
 		}
 	}
 	return nil

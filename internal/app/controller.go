@@ -139,7 +139,9 @@ func (d *Controller) initializeApp(c echo.Context) error {
 // used for local setups
 // eventually replace this with something better
 func (d *Controller) sync(c echo.Context) error {
-	d.spireinit.Init()
+	if err := d.spireinit.Init(); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	d.db.PurgeDatabaseConnections()
 
 	return c.JSON(http.StatusOK, echo.Map{"data": "Ok"})

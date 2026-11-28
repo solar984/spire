@@ -59,7 +59,16 @@ func zoneNames(names []string) []string {
 	return zones
 }
 
+type DatabaseConfig struct {
+	Host         string `json:"host"`
+	Port         uint16 `json:"port"`
+	DB           string `json:"db"`
+	Username     string `json:"username"`
+	PasswordFile string `json:"password_file"`
+}
+
 type Config struct {
+	Database         DatabaseConfig  `json:"database"`
 	Launcher         LauncherOptions `json:"launcher"`
 	Quests           QuestOptions    `json:"quests"`
 	EQEmuConfigPath  string          `json:"eqemu_config_path"`
@@ -107,6 +116,9 @@ func decodeConfig(path string, data []byte) (Config, error) {
 	}
 	cfg.Launcher.StaticZones = zoneNames(cfg.Launcher.StaticZones)
 	dir := filepath.Dir(path)
+	if cfg.Database.PasswordFile != "" {
+		cfg.Database.PasswordFile = resolve(dir, cfg.Database.PasswordFile, "")
+	}
 	cfg.EQEmuConfigPath = resolve(dir, cfg.EQEmuConfigPath, "../server/eqemu_config.json")
 	cfg.PreviewAssetsDir = resolve(dir, cfg.PreviewAssetsDir, "preview-assets")
 	return *cfg, nil

@@ -58,14 +58,14 @@ func InitializeApplication() (App, error) {
 	}
 	pathManagement := pathmgmt.NewPathManagement(instanceConfig)
 	config := eqemuserverconfig.NewConfig(appLogger, pathManagement)
-	db, err := provideEQEmuLocalDatabase(config)
+	connections, err := provideAppDbConnections(config, instanceConfig, appLogger)
 	if err != nil {
 		return App{}, err
 	}
+	db := provideEQEmuLocalDatabase(connections)
 	cache := provideCache()
 	mysql := backup.NewMysql(pathManagement)
 	helloWorldCommand := cmd.NewHelloWorldCommand(db, mysql, pathManagement)
-	connections := provideAppDbConnections(config, appLogger)
 	encrypter := encryption.NewEncrypter(appLogger, instanceConfig)
 	resolver := database.NewResolver(connections, appLogger, encrypter, cache)
 	userUser := user.NewUser(resolver, encrypter, cache)
@@ -81,7 +81,10 @@ func InitializeApplication() (App, error) {
 	pluralizeClient := pluralize.NewClient()
 	service := permissions.NewService(resolver, cache, appLogger, pluralizeClient)
 	settings := spire.NewSettings(connections)
-	init := spire.NewInit(connections, config, appLogger, settings, cache, encrypter, create, userUser)
+	init, err := spire.NewInit(connections, config, appLogger, settings, cache, encrypter, create, userUser)
+	if err != nil {
+		return App{}, err
+	}
 	connectionsController := controllers.NewConnectionsController(resolver, cache, create, check, service, init, userUser)
 	appController := app.NewController(cache, init, userUser, settings, resolver)
 	queryController := query.NewController(resolver, appLogger)

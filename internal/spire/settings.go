@@ -55,10 +55,13 @@ func (o *Settings) InitSettings() {
 }
 
 // LoadSettings will load settings into memory
-func (o *Settings) LoadSettings() {
+func (o *Settings) LoadSettings() error {
 	var currentSettings []models.Setting
-	o.connections.SpireDb().Find(&currentSettings)
-	o.settings = currentSettings
+	err := o.connections.SpireDb().Find(&currentSettings).Error
+	if err == nil {
+		o.settings = currentSettings
+	}
+	return err
 }
 
 // EnableSetting will enable settings that have true/false value

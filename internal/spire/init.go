@@ -41,7 +41,7 @@ func NewInit(
 	crypt *encryption.Encrypter,
 	dbConnectionCreateService *connection.Create,
 	spireuser *user.User,
-) *Init {
+) (*Init, error) {
 	i := &Init{
 		connections:               connections,
 		logger:                    logger,
@@ -60,7 +60,9 @@ func NewInit(
 		Msg("Init")
 
 	if env.IsAppEnvLocal() {
-		i.Init()
+		if err := i.Init(); err != nil {
+			return nil, err
+		}
 	}
 
 	// if running in production
@@ -68,12 +70,28 @@ func NewInit(
 		i.isInitialized = true
 	}
 
-	return i
+	return i, nil
 }
 
-func (o *Init) Init() {
-	o.settings.LoadSettings()
-	o.isInitialized = o.CheckIfAppInitialized()
+func (o *Init) Init() error {
+	if err := o.settings.LoadSettings(); err != nil {
+		// The settings table is created during first-time onboarding.
+		var dbErr *mysql.MySQLError
+		if !errors.As(err, &dbErr) || dbErr.Number != 1146 {
+			return fmt.Errorf("read Spire settings: %w", err)
+		}
+	}
+	// An installed instance can need a migration before its admin can be read.
+	if o.settings.IsSettingEnabled(SettingAuthEnabled) || o.settings.IsSettingDisabled(SettingAuthEnabled) {
+		if err := o.connections.SpireMigrate(false); err != nil {
+			return err
+		}
+	}
+	initialized, err := o.CheckIfAppInitialized()
+	if err != nil {
+		return err
+	}
+	o.isInitialized = initialized
 
 	o.logger.Debug().
 		Any("o.isInitialized", o.isInitialized).
@@ -85,7 +103,6 @@ func (o *Init) Init() {
 	// otherwise these settings get populated when a user first sets up their
 	// spire instance
 	if o.isInitialized {
-		_ = o.connections.SpireMigrate(false)
 		o.settings.InitSettings()
 
 		// get admin user
@@ -103,6 +120,7 @@ func (o *Init) Init() {
 			}
 		}
 	}
+	return nil
 }
 
 func (o *Init) IsInitialized() bool {
@@ -184,18 +202,16 @@ func (o *Init) GetInstallationTables() []string {
 	return o.connections.GetMigrationTables()
 }
 
-func (o *Init) CheckIfAppInitialized() bool {
+func (o *Init) CheckIfAppInitialized() (bool, error) {
 	if o.settings.IsSettingEnabled(SettingAuthEnabled) {
-		var adminUser models.User
-		o.connections.SpireDbNoLog().Where("is_admin = 1").First(&adminUser)
-		return adminUser.ID != 0
+		var count int64
+		err := o.connections.SpireDbNoLog().Model(&models.User{}).Where("is_admin = 1").Count(&count).Error
+		if err != nil {
+			return false, fmt.Errorf("check Spire administrator: %w", err)
+		}
+		return count > 0, nil
 	}
-
-	if o.settings.IsSettingDisabled(SettingAuthEnabled) {
-		return true
-	}
-
-	return false
+	return o.settings.IsSettingDisabled(SettingAuthEnabled), nil
 }
 
 func (o *Init) SourceSpireTables() error {
@@ -398,7 +414,11 @@ func (o *Init) InitApp(r *InitAppRequest) error {
 	}
 
 	// check if already initialized
-	if o.CheckIfAppInitialized() {
+	initialized, err := o.CheckIfAppInitialized()
+	if err != nil {
+		return err
+	}
+	if initialized {
 		return errors.New("app is already initialized")
 	}
 
@@ -424,9 +444,7 @@ func (o *Init) InitApp(r *InitAppRequest) error {
 	}
 
 	// re-initialize again as if we just started up the app
-	o.Init()
-
-	return nil
+	return o.Init()
 }
 
 // SyncDbName will sync the db name with the server config
