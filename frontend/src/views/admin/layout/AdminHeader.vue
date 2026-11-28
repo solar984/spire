@@ -407,6 +407,8 @@ export default {
 
             Notify.toast(r.data.message);
           }
+        }).catch(error => {
+          Notify.toast(error.response?.data?.error || "Could not change the world lock.")
         })
       }
     },

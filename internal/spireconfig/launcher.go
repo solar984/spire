@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"github.com/Akkadius/spire/internal/configfile"
 )
 
 // SetLauncherStart records the operator's choice in the latest instance config.
@@ -87,7 +89,7 @@ func updateConfig(edit func(Config, map[string]json.RawMessage) (bool, error)) e
 		return err
 	}
 	dir := filepath.Dir(path)
-	lock, err := lockConfigDir(dir)
+	lock, err := configfile.LockDir(dir)
 	if err != nil {
 		return err
 	}
@@ -122,20 +124,5 @@ func updateConfig(edit func(Config, map[string]json.RawMessage) (bool, error)) e
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".spire_config.*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err = tmp.Write(append(data, '\n')); err == nil {
-		err = tmp.Sync()
-	}
-	closeErr := tmp.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(tmp.Name(), path)
+	return configfile.Replace(path, append(data, '\n'), info, 0600)
 }

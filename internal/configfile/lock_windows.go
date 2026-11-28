@@ -1,4 +1,4 @@
-package spireconfig
+package configfile
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 )
 
 // Use a stable lock file because the config itself is replaced on each write.
-func lockConfigDir(dir string) (*os.File, error) {
+func LockDir(dir string) (*os.File, error) {
 	f, err := os.OpenFile(filepath.Join(dir, ".spire_config.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, err
@@ -19,3 +19,5 @@ func lockConfigDir(dir string) (*os.File, error) {
 	}
 	return f, nil
 }
+
+func preserveOwner(tmp *os.File, original os.FileInfo) error { return nil }

@@ -33,10 +33,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 type Controller struct {
+	worldLockMu    sync.Mutex // serialize the live read, config edit, and telnet command
 	db             *database.Resolver
 	eqemuserverapi *Client
 	logger         *logger.AppLogger
@@ -1129,69 +1131,45 @@ func (a *Controller) preflight(c echo.Context) error {
 	return nil
 }
 
-// getLockStatus returns the lock status of the server
-// helper method
-func (a *Controller) getLockStatus() bool {
-	cfg, _ := a.serverconfig.Get()
-
-	// first, pull lock status from world API if it is available
-	// fall back to config
-	locked := false
-	status, err := a.eqemuserverapi.GetLockStatus()
-	if err == nil {
-		locked = status
-	} else {
-		locked = cfg.Server.World.Locked
-	}
-
-	return locked
-}
-
 func (a *Controller) toggleServerLock(c echo.Context) error {
-	cfg, _ := a.serverconfig.Get()
-	locked := a.getLockStatus()
+	a.worldLockMu.Lock()
+	defer a.worldLockMu.Unlock()
 
-	// toggle lock
-	if locked {
-		locked = false
+	live, err := a.eqemuserverapi.GetLockStatus()
+	var locked bool
+	if err == nil {
+		locked = !live
+		err = a.serverconfig.SetWorldLocked(locked)
 	} else {
-		locked = true
+		locked, err = a.serverconfig.ToggleWorldLocked()
 	}
-
-	cfg.Server.World.Locked = locked
-
-	err := a.serverconfig.Save(cfg)
 	if err != nil {
-		return c.JSON(
-			http.StatusInternalServerError,
-			echo.Map{"error": fmt.Sprintf("Failed to save config [%v]", err.Error())},
-		)
+		return c.JSON(http.StatusInternalServerError, echo.Map{"error": fmt.Sprintf("Could not save world lock: %v", err)})
 	}
 
-	_ = a.eqemuserverapi.SetLockStatus(locked)
-	lockedMessage := "unlocked"
+	state := "unlocked"
 	if locked {
-		lockedMessage = "locked"
+		state = "locked"
 	}
-
-	a.userevent.LogUserEvent(c, auditlog.EventServerLock, fmt.Sprintf("Server is now %v", lockedMessage))
-
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{
-			"message": fmt.Sprintf("Server is now %v", lockedMessage),
-			"locked":  locked,
-		},
-	)
+	message := "Server is now " + state
+	if err := a.eqemuserverapi.SetLockStatus(locked); err != nil {
+		message = "World is configured to start " + state + ". Could not confirm the live change."
+		a.logger.Debug().Err(err).Msg("Saved world lock but could not confirm telnet command")
+	}
+	a.userevent.LogUserEvent(c, auditlog.EventServerLock, message)
+	return c.JSON(http.StatusOK, echo.Map{"message": message, "locked": locked})
 }
 
 func (a *Controller) getServerLockedStatus(c echo.Context) error {
-	return c.JSON(
-		http.StatusOK,
-		echo.Map{
-			"locked": a.getLockStatus(),
-		},
-	)
+	locked, err := a.eqemuserverapi.GetLockStatus()
+	if err != nil {
+		cfg, err := a.serverconfig.Get()
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, echo.Map{"error": err.Error()})
+		}
+		locked = bool(cfg.Server.World.Locked)
+	}
+	return c.JSON(http.StatusOK, echo.Map{"locked": locked})
 }
 
 func (a *Controller) serverStart(c echo.Context) error {

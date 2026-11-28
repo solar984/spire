@@ -115,7 +115,7 @@ func (c *Client) GetServerCounts() (ServerCountsResponse, error) {
 
 type LockStatusResponse struct {
 	Data struct {
-		Locked bool `json:"locked"`
+		Locked *bool `json:"locked"`
 	} `json:"data"`
 	ExecutionTime string `json:"execution_time"`
 	Method        string `json:"method"`
@@ -130,30 +130,35 @@ func (c *Client) GetLockStatus() (bool, error) {
 		return false, err
 	}
 
-	if !strings.Contains(o, "locked") {
-		return false, fmt.Errorf("invalid response from lock_status: %v", o)
-	}
-
 	var r LockStatusResponse
 	err = json.Unmarshal([]byte(o), &r)
 	if err != nil {
 		return false, err
 	}
 
-	return r.Data.Locked, nil
+	if r.Data.Locked == nil {
+		return false, fmt.Errorf("world did not return data.locked")
+	}
+	return *r.Data.Locked, nil
 }
 
-// SetLockStatus returns the lock status of the server
+// SetLockStatus sends the live command and checks Titanium's acknowledgement.
 func (c *Client) SetLockStatus(locked bool) error {
 	command := "lock"
 	if !locked {
 		command = "unlock"
 	}
-	_, err := c.GetTelnetClient().Command(
+	reply, err := c.GetTelnetClient().Command(
 		telnet.CommandConfig{Command: command},
 	)
 	if err != nil {
 		return err
+	}
+
+	prefix := "World " + command + "ed"
+	reply = strings.TrimSpace(reply)
+	if reply != prefix+"." && reply != prefix+", but login server not connected." {
+		return fmt.Errorf("unexpected reply to %s: %q", command, reply)
 	}
 
 	return nil

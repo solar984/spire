@@ -2,9 +2,11 @@ package eqemuserverconfig
 
 import (
 	"encoding/json"
+	"github.com/Akkadius/spire/internal/configfile"
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -90,8 +92,8 @@ type EQEmuConfigJson struct {
 			Port string `json:"port"`
 		} `json:"ucs,omitempty"`
 		World struct {
-			AutoDatabaseUpdates *bool `json:"auto_database_updates,omitempty"`
-			Locked              bool  `json:"locked,omitempty"`
+			AutoDatabaseUpdates *bool     `json:"auto_database_updates,omitempty"`
+			Locked              worldLock `json:"locked,omitempty"`
 			API                 struct {
 				Enabled bool `json:"enabled"`
 			} `json:"api,omitempty"`
@@ -223,6 +225,17 @@ func (e *Config) Save(c EQEmuConfigJson) error {
 	path := e.pathmgmt.GetEQEmuServerConfigFilePath()
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// The legacy full editor also participates in the lock used by targeted edits.
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	lock, err := configfile.LockDir(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	err = os.WriteFile(path, file, 0755)
 	if err != nil {
 		return err
