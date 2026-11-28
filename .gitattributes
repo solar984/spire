@@ -110,3 +110,6 @@ AUTHORS text
 
 # Preserve the original bytes of Go dependencies.
 /vendor/** -text
+
+# Preserve the registry tarballs used by offline npm installs.
+/deps/npm/** binary

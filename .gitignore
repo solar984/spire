@@ -44,3 +44,6 @@ eqemu-server-installer-windows-amd64.exe
 
 # Keep all files supplied by go mod vendor, including embedded data.
 !/vendor/**
+
+# Retain every locked npm package, including the package named tmp.
+!/deps/npm/**
