@@ -13,7 +13,6 @@
       <div class="">
 
         <b-avatar
-          :src="user.avatar"
           variant="info"
           v-b-tooltip.hover.v-dark.top
           :title="user.user_name"

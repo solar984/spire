@@ -11,7 +11,6 @@ import (
 	"github.com/labstack/echo/v4"
 	gocache "github.com/patrickmn/go-cache"
 	"net/http"
-	"os"
 	"runtime"
 )
 
@@ -51,16 +50,11 @@ func (d *Controller) Routes() []*routes.Route {
 	}
 }
 
-type Features struct {
-	GithubAuthEnabled bool `json:"github_auth_enabled"`
-}
-
 // EnvResponse is a struct to hold the response for the env endpoint
 type EnvResponse struct {
 	Env              string           `json:"env"`
 	Version          string           `json:"version"`
 	OS               string           `json:"os"`
-	Features         Features         `json:"features"`
 	Settings         []models.Setting `json:"settings"`
 	SpireInitialized bool             `json:"is_spire_initialized"`
 }
@@ -87,12 +81,9 @@ func (d *Controller) env(c echo.Context) error {
 		}
 
 		response := EnvResponse{
-			Env:     env.Get("APP_ENV", "local"),
-			OS:      runtime.GOOS,
-			Version: pkg.Version,
-			Features: Features{
-				GithubAuthEnabled: len(os.Getenv("GITHUB_CLIENT_ID")) > 0,
-			},
+			Env:              env.Get("APP_ENV", "local"),
+			OS:               runtime.GOOS,
+			Version:          pkg.Version,
 			Settings:         d.settings.GetSettings(),
 			SpireInitialized: d.spireinit.IsInitialized(),
 		}

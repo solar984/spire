@@ -29,8 +29,6 @@ export const ROUTE = {
   LOGOUT: "/logout",
   HOME: "/",
   PLAYER_ANIMATION_VIEWER: "/player-animation-viewer",
-  RELEASES: "/dev/releases",
-  RELEASE: "/dev/release/%s",
   RACE_VIEWER: "/race-viewer",
   SPELL_ANIMATION_VIEWER: "/spell-animation-viewer",
   USER_MANAGEMENT: "/users",

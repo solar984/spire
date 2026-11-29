@@ -1,79 +1,52 @@
-import util from "util";
 import {SpireApi} from "@/app/api/spire-api";
 import UserContext from "@/app/user/UserContext";
 
 export class SpireWebsocket {
-  private static _ws: any = null
-  private static _reconnect: boolean = false;
-  private static _listeners: any[] = [];
+  private static socket: WebSocket | null = null
+  private static retry: number | undefined
+  private static listeners: {type: string, listener: EventListener}[] = []
 
-  static connect(): any {
-    // singleton, we should have connected
-    if (this._ws && !this._reconnect) {
-      return this._ws;
+  static connect() {
+    if (this.socket) {
+      return this.socket
     }
 
-    const protocol = window.location.protocol === "https:" ? "wss" : "ws"
-    let basePath = SpireApi.getBasePath()
-    if (basePath.startsWith("http://")) {
-      basePath = basePath.replace("http://", "")
-    } else if (basePath.startsWith("https://")) {
-      basePath = basePath.replace("https://", "")
+    window.clearTimeout(this.retry)
+    const url = new URL(SpireApi.getBaseV1Path() + "/websocket", window.location.href)
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
+    const token = UserContext.getAccessToken()
+    if (token) {
+      url.searchParams.set("jwt", token)
     }
 
-    const uri = util.format(
-      "%s:%s/api/v1/websocket?jwt=%s",
-      protocol,
-      basePath,
-      UserContext.getAccessToken()
-    )
-
-    this._ws = new WebSocket(uri)
-
-    this._ws.onopen = () => {
-      console.log('[SpireWebsocket] Connected at ' + new Date().toLocaleString())
-      this._reconnect = false
+    const socket = new WebSocket(url.toString())
+    this.socket = socket
+    for (const {type, listener} of this.listeners) {
+      socket.addEventListener(type, listener)
     }
-
-    this._ws.onerror = (e: any) => {
-      console.log("[SpireWebsocket] error", e)
-      this._ws.close();
+    socket.onclose = () => {
+      if (this.socket === socket) {
+        this.socket = null
+        this.retry = window.setTimeout(() => this.connect(), 1000)
+      }
     }
-    this._ws.onclose = (e: any) => {
-      console.log("[SpireWebsocket] Websocket connection closed at " + new Date().toLocaleString())
-      console.log(e)
-      this._reconnect = true
-      setTimeout(() => {
-        console.log("[SpireWebsocket] Reconnecting...")
-        this.connect()
-      }, 1000);
-    }
-
-    // Re-apply stored listeners
-    this._listeners.forEach(listener => {
-      this._ws.addEventListener(listener.type, listener.listener);
-    });
-
-
-    return this._ws
+    return socket
   }
 
-  // addEventListener and removeEventListener are used to store listeners
-  static addEventListener(type: any, listener: any) {
-    this._listeners.push({ type, listener });
-    this._ws.addEventListener(type, listener);
+  static addEventListener(type: string, listener: EventListener) {
+    this.listeners.push({type, listener})
+    this.socket?.addEventListener(type, listener)
   }
 
-  // removeEventListener is used to remove listeners
-  static removeEventListener(type: any, listener: any) {
-    this._listeners = this._listeners.filter(l => l.type !== type || l.listener !== listener);
-    this._ws.removeEventListener(type, listener);
+  static removeEventListener(type: string, listener: EventListener) {
+    this.listeners = this.listeners.filter(l => l.type !== type || l.listener !== listener)
+    this.socket?.removeEventListener(type, listener)
   }
 
   static close() {
-    if (this._ws) {
-      this._ws.close();
-      this._ws = null;
-    }
+    window.clearTimeout(this.retry)
+    const socket = this.socket
+    this.socket = null
+    socket?.close()
   }
 }

@@ -18,7 +18,6 @@ import (
 	"github.com/Akkadius/spire/internal/database"
 	"github.com/Akkadius/spire/internal/desktop"
 	"github.com/Akkadius/spire/internal/encryption"
-	"github.com/Akkadius/spire/internal/eqemuanalytics"
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	"github.com/Akkadius/spire/internal/eqtraders"
@@ -28,7 +27,6 @@ import (
 	"github.com/Akkadius/spire/internal/http/crudcontrollers"
 	"github.com/Akkadius/spire/internal/http/middleware"
 	"github.com/Akkadius/spire/internal/http/staticmaps"
-	"github.com/Akkadius/spire/internal/influx"
 	"github.com/Akkadius/spire/internal/logger"
 	"github.com/Akkadius/spire/internal/model"
 	"github.com/Akkadius/spire/internal/models"
@@ -71,10 +69,9 @@ func InitializeApplication() (App, error) {
 	createCommand := user.NewCreateCommand(resolver, appLogger, encrypter, userUser)
 	generatorCommand := model.NewGeneratorCommand(db, appLogger)
 	helloWorldController := controllers.NewHelloWorldController(db)
-	controller := auth.NewController(resolver, userUser, cache, instanceConfig)
+	controller := auth.NewController(userUser, cache, instanceConfig)
 	meController := user.NewMeController()
-	client := influx.NewClient()
-	analyticsController := analytics.NewController(client, resolver)
+	analyticsController := analytics.NewController(resolver)
 	create := connection.NewCreate(resolver, encrypter)
 	check := connection.NewCheck(resolver, encrypter)
 	pluralizeClient := pluralize.NewClient()
@@ -88,24 +85,21 @@ func InitializeApplication() (App, error) {
 	appController := app.NewController(cache, init, userUser, settings, resolver)
 	queryController := query.NewController(resolver, appLogger)
 	staticMapController := staticmaps.NewStaticMapController(resolver)
-	eqemuanalyticsController := eqemuanalytics.NewController(resolver)
-	authedController := eqemuanalytics.NewAuthedController(resolver)
 	permissionsController := permissions.NewController(resolver, service)
 	userController := user.NewController(resolver, userUser, encrypter)
 	settingsController := spire.NewSettingController(resolver, encrypter, settings)
 	eqemuserverClient := eqemuserver.NewClient(config, appLogger)
-	clientManager := websocket.NewClientManager(appLogger)
+	clientManager := websocket.NewClientManager()
 	crashLogWatcher := eqemuserver.NewCrashLogWatcher(appLogger, config, pathManagement, clientManager)
 	launcher := eqemuserver.NewLauncher(appLogger, config, settings, pathManagement, eqemuserverClient, clientManager, crashLogWatcher)
 	userEvent := auditlog.NewUserEvent(resolver, cache)
 	eqemuserverController := eqemuserver.NewController(resolver, eqemuserverClient, appLogger, config, pathManagement, launcher, cache, userEvent)
 	eqemuserverconfigController := eqemuserverconfig.NewController(config)
 	backupController := backup.NewController(mysql, pathManagement)
-	handler := websocket.NewHandler(pathManagement)
-	websocketController := websocket.NewController(pathManagement, handler, clientManager, appLogger)
+	websocketController := websocket.NewController(clientManager)
 	systemController := system.NewController()
 	modelsController := models.NewController()
-	bootAppControllerGroups := provideControllers(helloWorldController, controller, meController, analyticsController, connectionsController, appController, queryController, staticMapController, eqemuanalyticsController, authedController, permissionsController, userController, settingsController, eqemuserverController, eqemuserverconfigController, backupController, websocketController, systemController, modelsController)
+	bootAppControllerGroups := provideControllers(helloWorldController, controller, meController, analyticsController, connectionsController, appController, queryController, staticMapController, permissionsController, userController, settingsController, eqemuserverController, eqemuserverconfigController, backupController, websocketController, systemController, modelsController)
 	aaAbilityController := crudcontrollers.NewAaAbilityController(resolver, userEvent)
 	aaRankController := crudcontrollers.NewAaRankController(resolver, userEvent)
 	aaRankEffectController := crudcontrollers.NewAaRankEffectController(resolver, userEvent)
@@ -346,12 +340,11 @@ func InitializeApplication() (App, error) {
 	contextMiddleware := user.NewContextMiddleware(resolver, cache, instanceConfig)
 	readOnlyMiddleware := middleware.NewReadOnlyMiddleware(resolver, appLogger)
 	permissionsMiddleware := middleware.NewPermissionsMiddleware(resolver, appLogger, cache, service)
-	requestLogMiddleware := middleware.NewRequestLogMiddleware(client)
 	localUserAuthMiddleware := middleware.NewLocalUserAuthMiddleware(resolver, cache, settings, init)
 	spireAssets := assets.NewSpireAssets(instanceConfig)
-	router := NewRouter(bootAppControllerGroups, bootCrudControllers, contextMiddleware, readOnlyMiddleware, permissionsMiddleware, requestLogMiddleware, localUserAuthMiddleware, spireAssets)
+	router := NewRouter(bootAppControllerGroups, bootCrudControllers, contextMiddleware, readOnlyMiddleware, permissionsMiddleware, localUserAuthMiddleware, spireAssets)
 	questHotReloadWatcher := eqemuserver.NewQuestHotReloadWatcher(appLogger, pathManagement, eqemuserverClient, resolver)
-	server := http.NewServer(appLogger, router, questHotReloadWatcher, launcher, clientManager)
+	server := http.NewServer(appLogger, router, questHotReloadWatcher, launcher)
 	httpServeCommand := cmd.NewHttpServeCommand(appLogger, server)
 	routesListCommand := cmd.NewRoutesListCommand(router)
 	migrateCommand := spire.NewMigrateCommand(connections)
@@ -359,12 +352,11 @@ func InitializeApplication() (App, error) {
 	testFilesystemCommand := cmd.NewTestFilesystemCommand(pathManagement)
 	initCommand := spire.NewInitCommand(init)
 	changePasswordCommand := user.NewChangePasswordCommand(resolver, encrypter, userUser)
-	crashAnalyticsFingerprintBackfillCommand := spire.NewCrashAnalyticsCommand(pathManagement, resolver)
 	launcherCmd := eqemuserver.NewLauncherCmd(appLogger, launcher)
 	launcherShimCmd := eqemuserver.NewLauncherShimCmd(launcher)
 	scrapeCommand := eqtraders.NewScrapeCommand(db, appLogger)
 	importCommand := eqtraders.NewImportCommand(db, appLogger)
-	v := ProvideCommands(helloWorldCommand, createCommand, generatorCommand, httpServeCommand, routesListCommand, migrateCommand, raceModelMapsCommand, testFilesystemCommand, initCommand, changePasswordCommand, crashAnalyticsFingerprintBackfillCommand, launcherCmd, launcherShimCmd, scrapeCommand, importCommand)
+	v := ProvideCommands(helloWorldCommand, createCommand, generatorCommand, httpServeCommand, routesListCommand, migrateCommand, raceModelMapsCommand, testFilesystemCommand, initCommand, changePasswordCommand, launcherCmd, launcherShimCmd, scrapeCommand, importCommand)
 	webBoot := desktop.NewWebBoot(appLogger, server, config)
 	bootApp := NewApplication(db, cache, v, resolver, connections, router, webBoot, init)
 	return bootApp, nil

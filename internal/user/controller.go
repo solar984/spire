@@ -92,7 +92,6 @@ func (a *Controller) create(c echo.Context) error {
 		UserName: r.Username,
 		FullName: r.Username,
 		Password: r.Password,
-		Provider: LoginProviderLocal,
 		IsAdmin:  false,
 	}
 

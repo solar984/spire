@@ -56,7 +56,6 @@
                 :key="u.id"
               >
                 <b-avatar
-                  :src="u.avatar"
                   size="30"
                   variant="info"
                   v-b-tooltip.hover.v-dark.top

@@ -53,7 +53,6 @@ func (c *CreateCommand) Handle(_ *cobra.Command, args []string) {
 		UserName: username,
 		FullName: username,
 		Password: password,
-		Provider: LoginProviderLocal,
 	}
 
 	// new user

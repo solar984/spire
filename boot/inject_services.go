@@ -8,7 +8,6 @@ import (
 	"github.com/Akkadius/spire/internal/desktop"
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
-	"github.com/Akkadius/spire/internal/influx"
 	"github.com/Akkadius/spire/internal/pathmgmt"
 	"github.com/Akkadius/spire/internal/permissions"
 	"github.com/Akkadius/spire/internal/spire"
@@ -20,7 +19,6 @@ import (
 )
 
 var serviceSet = wire.NewSet(
-	influx.NewClient,
 	connection.NewCreate,
 	connection.NewCheck,
 	desktop.NewWebBoot,
@@ -36,7 +34,6 @@ var serviceSet = wire.NewSet(
 	spire.NewInit,
 	eqemuserver.NewClient,
 	backup.NewMysql,
-	websocket.NewHandler,
 	eqemuserver.NewLauncher,
 	eqemuserver.NewQuestHotReloadWatcher,
 	websocket.NewClientManager,

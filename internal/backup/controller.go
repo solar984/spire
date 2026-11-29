@@ -37,7 +37,11 @@ func (a *Controller) backupMysql(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
-	r := a.mysql.Backup(*p)
+	r, err := a.mysql.Backup(*p)
+	if err != nil {
+		r.Error = err.Error()
+		return c.JSON(http.StatusInternalServerError, r)
+	}
 
 	return c.JSON(http.StatusOK, r)
 }

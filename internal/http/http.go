@@ -10,7 +10,6 @@ import (
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/imgcat"
 	"github.com/Akkadius/spire/internal/logger"
-	"github.com/Akkadius/spire/internal/websocket"
 	"net/http"
 	"os"
 	"runtime"
@@ -26,11 +25,10 @@ import (
 )
 
 type Server struct {
-	logger                 *logger.AppLogger
-	router                 *routes.Router
-	watcher                *eqemuserver.QuestHotReloadWatcher
-	launcher               *eqemuserver.Launcher
-	websocketClientManager *websocket.ClientManager
+	logger   *logger.AppLogger
+	router   *routes.Router
+	watcher  *eqemuserver.QuestHotReloadWatcher
+	launcher *eqemuserver.Launcher
 }
 
 func NewServer(
@@ -38,14 +36,12 @@ func NewServer(
 	router *routes.Router,
 	watcher *eqemuserver.QuestHotReloadWatcher,
 	launcher *eqemuserver.Launcher,
-	websocket *websocket.ClientManager,
 ) *Server {
 	return &Server{
-		logger:                 logger,
-		router:                 router,
-		watcher:                watcher,
-		launcher:               launcher,
-		websocketClientManager: websocket,
+		logger:   logger,
+		router:   router,
+		watcher:  watcher,
+		launcher: launcher,
 	}
 }
 
@@ -116,8 +112,6 @@ func (c *Server) Serve(port uint) error {
 	if runtime.GOOS != "darwin" {
 		imgcat.Render(banner.GetLogo())
 	}
-
-	go c.websocketClientManager.Start()
 
 	go func() {
 		c.launcher.ServerProcessLauncherWatchdog()

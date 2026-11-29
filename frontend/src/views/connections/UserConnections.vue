@@ -114,7 +114,6 @@
                     @click="manageUser(user.user, c)"
                   >
                     <b-avatar
-                      :src="user.user.avatar"
                       class="hover-highlight mr-1"
                       variant="info"
                       v-b-tooltip.hover.v-dark.top

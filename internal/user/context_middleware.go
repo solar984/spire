@@ -93,8 +93,9 @@ func (m ContextMiddleware) successHandler(c echo.Context) {
 	user := c.Get("user").(*jwt.Token)
 	claims := user.Claims.(*jwtCustomClaims)
 	userId, err := strconv.Atoi(claims.UserId)
-	if err != nil {
-		panic("Failed to convert JWT UserID")
+	c.Set("user", models.User{})
+	if err != nil || userId <= 0 {
+		return
 	}
 
 	// cache user context for 10 minutes to refrain from repeated DB hits
@@ -107,7 +108,7 @@ func (m ContextMiddleware) successHandler(c echo.Context) {
 
 	// fetch user if not in cache and set in request context
 	var dbUser models.User
-	m.db.GetSpireDb().Find(&dbUser, userId)
+	m.db.GetSpireDb().Where("id = ? AND provider = ?", userId, LoginProviderLocal).Find(&dbUser)
 	if dbUser.ID > 0 {
 		c.Set("user", dbUser)
 		m.cache.Set(userKey, dbUser, 10*time.Minute)

@@ -32,7 +32,7 @@
           <button
             :style="loading ? 'opacity: .3' : 'opacity: 1'"
             class="d-inline-block"
-            :disabled="loading"
+            :disabled="loading || downloading"
             @click="backup"
           >
             Backup
@@ -208,46 +208,31 @@ export default {
     async backup() {
       this.backupResult = {}
       this.loading      = true
-      setTimeout(async () => {
-        try {
-          const r = await SpireApi.v1().post("/backup/mysql", this.request)
-          if (r.status === 200) {
-            this.backupResult = r.data
-            this.loading      = false
+      this.error = ""
+      try {
+        const {data} = await SpireApi.v1().post("/backup/mysql", this.request)
+        this.backupResult = data
+      } catch (e) {
+        const result = e.response?.data
+        this.backupResult = result?.command ? result : {}
+        this.error = result?.error || e.message || "Database backup failed"
+        return
+      } finally {
+        this.loading = false
+      }
 
-            if (r.data.file_path) {
-              this.downloadBackup(path.basename(r.data.file_path))
-            }
-
-            for (const l of r.data.stdout.split("\n")) {
-              if (l.includes("Error")) {
-                this.error = l
-                break
-              }
-            }
-          }
-        } catch (e) {
-          // error notify
-          if (e.response && e.response.data && e.response.data.error) {
-            this.error   = e.response.data.error
-            this.loading = false
-          }
-        }
-      }, 1)
-
+      await this.downloadBackup(path.basename(this.backupResult.file_path))
     },
 
     async downloadBackup(filename) {
       this.downloading = true
 
       try {
-        const r = await SpireApi.v1().request("/backup/mysql-dump-download/" + filename,
+        const r = await SpireApi.v1().request("/backup/mysql-dump-download/" + encodeURIComponent(filename),
           {
             responseType: 'blob',
           }
         )
-
-        console.log(r.data)
 
         // create file link in browser's memory
         const href = URL.createObjectURL(r.data);
@@ -263,15 +248,10 @@ export default {
         document.body.removeChild(link);
         URL.revokeObjectURL(href);
 
-        this.downloading = false
-
-        return r
       } catch (e) {
-        // error notify
-        if (e.response && e.response.data && e.response.data.error) {
-          this.error   = e.response.data.error
-          this.loading = false
-        }
+        this.error = e.message || "Failed to download the backup"
+      } finally {
+        this.downloading = false
       }
     }
   }

@@ -6,7 +6,6 @@ import (
 	"github.com/Akkadius/spire/internal/assets"
 	"github.com/Akkadius/spire/internal/auth"
 	"github.com/Akkadius/spire/internal/backup"
-	"github.com/Akkadius/spire/internal/eqemuanalytics"
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
 	apphttp "github.com/Akkadius/spire/internal/http"
@@ -31,7 +30,6 @@ import (
 var httpSet = wire.NewSet(
 	apphttp.NewServer,
 	user.NewContextMiddleware,
-	appmiddleware.NewRequestLogMiddleware,
 	appmiddleware.NewReadOnlyMiddleware,
 	appmiddleware.NewPermissionsMiddleware,
 	appmiddleware.NewLocalUserAuthMiddleware,
@@ -42,8 +40,6 @@ var httpSet = wire.NewSet(
 	auth.NewController,
 	app.NewController,
 	query.NewController,
-	eqemuanalytics.NewController,
-	eqemuanalytics.NewAuthedController,
 	permissions.NewController,
 	user.NewController,
 	spire.NewSettingController,
@@ -64,7 +60,6 @@ type appControllerGroups struct {
 	v1controllersNoPermissions []routes.Controller
 	v1controllers              []routes.Controller
 	v1controllersNoAuth        []routes.Controller
-	v1Analytics                []routes.Controller
 }
 
 func NewRouter(
@@ -73,7 +68,6 @@ func NewRouter(
 	userContextMiddleware *user.ContextMiddleware,
 	readOnlyModeMiddleware *appmiddleware.ReadOnlyMiddleware,
 	permissionsMiddleware *appmiddleware.PermissionsMiddleware,
-	logMiddleware *appmiddleware.RequestLogMiddleware,
 	localUserAuthMiddleware *appmiddleware.LocalUserAuthMiddleware,
 	assets *assets.SpireAssets,
 ) *routes.Router {
@@ -86,7 +80,6 @@ func NewRouter(
 
 		// post middleware
 		[]echo.MiddlewareFunc{
-			logMiddleware.Handle(),
 			//middleware.Logger(), // json logger
 			middleware.Recover(),
 			middleware.CORSWithConfig(
@@ -142,12 +135,6 @@ func NewRouter(
 				v1RateLimit(),
 				middleware.GzipWithConfig(middleware.GzipConfig{Level: 1}),
 			),
-			// v1 analytics
-			routes.NewControllerGroup(
-				"/api/v1/",
-				cg.v1Analytics,
-				middleware.GzipWithConfig(middleware.GzipConfig{Level: 1}),
-			),
 			// v1 crud code generated routes
 			routes.NewControllerGroup(
 				"/api/v1/",
@@ -173,8 +160,6 @@ func provideControllers(
 	app *app.Controller,
 	query *query.Controller,
 	staticMaps *staticmaps.StaticMapController,
-	analyticsController *eqemuanalytics.Controller,
-	authedAnalyticsController *eqemuanalytics.AuthedController,
 	permissionsController *permissions.Controller,
 	usersController *user.Controller,
 	settingsController *spire.SettingsController,
@@ -205,15 +190,11 @@ func provideControllers(
 			backupController,
 			websocketController,
 			systemController,
-			authedAnalyticsController,
 		},
 		v1controllersNoAuth: []routes.Controller{
 			app,
 			staticMaps,
 			modelController,
-		},
-		v1Analytics: []routes.Controller{
-			analyticsController,
 		},
 	}
 }

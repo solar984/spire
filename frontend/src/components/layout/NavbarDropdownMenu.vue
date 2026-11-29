@@ -3,7 +3,7 @@
     :class="'dropdown-menu ' + (menuRight ? 'dropdown-menu-right' : '')"
     :aria-labelledby="'sidebarIcon' + menuRight"
   >
-    <router-link :to="ROUTE.LOGIN" class="dropdown-item" v-if="!user && githubAuthEnabled">
+    <router-link :to="ROUTE.LOGIN" class="dropdown-item" v-if="!user && localAuthEnabled">
       <i class="fe fe-user"></i> Login
     </router-link>
     <span class="dropdown-item" v-if="user">{{ user.user_name }} ({{ user.provider }})</span>
@@ -29,7 +29,7 @@ export default {
   data() {
     return {
       user: null,
-      githubAuthEnabled: AppEnv.isGithubAuthEnabled(),
+      localAuthEnabled: AppEnv.isLocalAuthEnabled(),
       ROUTE: ROUTE
     }
   },
@@ -44,9 +44,7 @@ export default {
   async mounted() {
     this.user = await (UserContext.getUser())
 
-    setTimeout(() => {
-      this.githubAuthEnabled = AppEnv.isGithubAuthEnabled()
-    }, 1000)
+    this.localAuthEnabled = AppEnv.isLocalAuthEnabled()
   },
 }
 </script>

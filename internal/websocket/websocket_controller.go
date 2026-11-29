@@ -1,35 +1,21 @@
 package websocket
 
 import (
-	"encoding/json"
-	"fmt"
+	"io"
+	"net/http"
+	"time"
+
 	"github.com/Akkadius/spire/internal/http/routes"
-	"github.com/Akkadius/spire/internal/logger"
-	"github.com/Akkadius/spire/internal/pathmgmt"
 	"github.com/labstack/echo/v4"
 	"golang.org/x/net/websocket"
-	"net/http"
 )
 
 type Controller struct {
-	pathmgmt *pathmgmt.PathManagement
-	handler  *Handler
-	manager  *ClientManager
-	logger   *logger.AppLogger
+	manager *ClientManager
 }
 
-func NewController(
-	pathmgmt *pathmgmt.PathManagement,
-	handler *Handler,
-	manager *ClientManager,
-	logger *logger.AppLogger,
-) *Controller {
-	return &Controller{
-		pathmgmt: pathmgmt,
-		handler:  handler,
-		manager:  manager,
-		logger:   logger,
-	}
+func NewController(manager *ClientManager) *Controller {
+	return &Controller{manager: manager}
 }
 
 func (a *Controller) Routes() []*routes.Route {
@@ -38,76 +24,27 @@ func (a *Controller) Routes() []*routes.Route {
 	}
 }
 
-type SpireWebsocketMessage struct {
-	Action string `json:"action"`
+func (a *Controller) websocketHandler(c echo.Context) error {
+	websocket.Handler(a.serveNotifications).ServeHTTP(c.Response(), c.Request())
+	return nil
 }
 
-func (a *Controller) websocketHandler(c echo.Context) error {
-	websocket.Handler(func(ws *websocket.Conn) {
-		defer ws.Close()
-		for {
-			// Register client
-			remoteAddress := ws.Request().RemoteAddr
-			uniqueID := fmt.Sprintf("%s", remoteAddress)
-			client := &Client{WS: ws, ID: uniqueID} // Assign a real unique ID
-			a.manager.register <- client
+func (a *Controller) serveNotifications(ws *websocket.Conn) {
+	messages := a.manager.subscribe()
+	defer a.manager.unsubscribe(messages)
 
-			// Read from client
-			msg := ""
-			err := websocket.Message.Receive(ws, &msg)
-			if err != nil {
-				// close if error
-				if err := ws.Close(); err != nil {
-					a.manager.unregister <- client
-					break
-				}
-			}
+	// Observe peer closure even when the launcher is idle. Clients only receive notifications.
+	go func() {
+		_, _ = io.Copy(io.Discard, ws)
+		a.manager.unsubscribe(messages)
+	}()
 
-			// just close empty messages
-			if len(msg) == 0 {
-				// close if error
-				if err := ws.Close(); err != nil {
-					a.manager.unregister <- client
-					break
-				}
-			}
-
-			// Write
-			if len(msg) > 0 {
-				//a.manager.broadcast <- msg
-
-				a.logger.Debug().Any("msg", msg).Msg("Received message")
-
-				var err error
-				var m SpireWebsocketMessage
-				err = json.Unmarshal([]byte(msg), &m)
-				if err != nil {
-					fmt.Println(err)
-				}
-
-				if m.Action == "hello" {
-					err = a.handler.HandleHello(ws, msg)
-				}
-				// todo: disable
-				if m.Action == "exec_server_bin" {
-					err = a.handler.HandleExecServerBin(ws, msg)
-				}
-
-				if err != nil {
-					websocket.Message.Send(ws, fmt.Sprintf("Error: %v", err))
-				}
-			}
-
-			// close connection on error
-			// improve this later but this works well enough for now
-			if err != nil {
-				if err := ws.Close(); err != nil {
-					a.manager.unregister <- client
-					break
-				}
-			}
-
+	for message := range messages {
+		if err := ws.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			return
 		}
-	}).ServeHTTP(c.Response(), c.Request())
-	return nil
+		if err := websocket.Message.Send(ws, message); err != nil {
+			return
+		}
+	}
 }

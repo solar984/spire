@@ -9,10 +9,7 @@ import (
 	"time"
 )
 
-const (
-	LoginProviderLocal  = "local"
-	LoginProviderGithub = "github"
-)
+const LoginProviderLocal = "local"
 
 type User struct {
 	db    *database.Resolver
@@ -33,6 +30,8 @@ func NewUser(
 }
 
 func (s *User) CreateUser(user models.User) (models.User, error) {
+	user.Provider = LoginProviderLocal
+
 	// check if user exists
 	var users []models.User
 	s.db.GetSpireDb().
@@ -46,17 +45,15 @@ func (s *User) CreateUser(user models.User) (models.User, error) {
 		return models.User{}, errors.New("Username must be at least 3 characters")
 	}
 
-	if len(user.Password) < 8 && user.Provider == LoginProviderLocal {
+	if len(user.Password) < 8 {
 		return models.User{}, errors.New("Password must be at least 8 characters")
 	}
 
-	if user.Provider == LoginProviderLocal {
-		hash, err := s.crypt.GeneratePassword(user.Password)
-		if err != nil {
-			return models.User{}, err
-		}
-		user.Password = hash
+	hash, err := s.crypt.GeneratePassword(user.Password)
+	if err != nil {
+		return models.User{}, err
 	}
+	user.Password = hash
 
 	// defaults
 	user.CreatedAt = time.Time{}

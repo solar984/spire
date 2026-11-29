@@ -14,72 +14,57 @@
 
         </router-link>
 
-        <eq-window class="fade-in login-box" v-if="hasAuthOptions()">
+        <eq-window class="fade-in login-box" v-if="localAuthEnabled">
             <form
               class="m-0 p-0"
               style="top:50%;"
               v-on:submit.prevent="loginSpire"
             >
 
-              <!-- Local Login -->
-              <div v-if="localAuthEnabled" class="fade-in">
-                <div class="form-group">
-                  <label for="username">Username</label>
-                  <input
-                    type="text"
-                    class="form-control"
-                    autocomplete="username"
-                    id="username"
-                    name="username"
-                    v-model="username"
-                    placeholder="Your username..."
-                  >
-                </div>
-                <div class="form-group">
-                  <label for="password">Password</label>
-                  <div class="input-group">
-                    <input
-                      :type="(showPassword ? 'text' : 'password')"
-                      class="form-control"
-                      autocomplete="current-password"
-                      id="password"
-                      name="password"
-                      v-model="password"
-                      placeholder="Your password..."
-                    >
-
-                    <div class="input-group-append">
-                      <button class="btn btn-dark" type="button" @click="showPassword = !showPassword">
-                        <i class="fe fe-lock"></i>
-                        Show Password
-                      </button>
-                    </div>
-                  </div>
-
-                </div>
-
-                <button
-                  type="submit"
-                  class="btn btn-lg btn-dark btn-block"
-                  :disabled="loggingIn"
-                  style="color:white"
+              <div class="form-group">
+                <label for="username">Username</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  autocomplete="username"
+                  id="username"
+                  name="username"
+                  v-model="username"
+                  placeholder="Your username..."
                 >
-                  <i class="fe fe-lock"></i>
-                  Spire Login
-                </button>
+              </div>
+              <div class="form-group">
+                <label for="password">Password</label>
+                <div class="input-group">
+                  <input
+                    :type="(showPassword ? 'text' : 'password')"
+                    class="form-control"
+                    autocomplete="current-password"
+                    id="password"
+                    name="password"
+                    v-model="password"
+                    placeholder="Your password..."
+                  >
+
+                  <div class="input-group-append">
+                    <button class="btn btn-dark" type="button" @click="showPassword = !showPassword">
+                      <i class="fe fe-lock"></i>
+                      Show Password
+                    </button>
+                  </div>
+                </div>
+
               </div>
 
-              <a
+              <button
+                type="submit"
                 class="btn btn-lg btn-dark btn-block"
-                @click="loginGithub()"
+                :disabled="loggingIn"
                 style="color:white"
-                v-if="githubAuthEnabled"
               >
-                <i class="fe fe-github"></i>
-                Sign in with Github
-              </a>
-
-
+                <i class="fe fe-lock"></i>
+                Spire Login
+              </button>
             </form>
 
             <info-error-banner
@@ -125,9 +110,7 @@ export default {
       error: "",
       notification: "",
 
-      // auth mechanisms
       localAuthEnabled: false,
-      githubAuthEnabled: false,
 
       // route constants
       ROUTE: ROUTE,
@@ -136,9 +119,7 @@ export default {
   async mounted() {
     await AppEnv.init()
 
-    // auth settings
-    this.localAuthEnabled  = AppEnv.isLocalAuthEnabled()
-    this.githubAuthEnabled = AppEnv.isGithubAuthEnabled()
+    this.localAuthEnabled = AppEnv.isLocalAuthEnabled()
 
     // check query params user,password,redirect
     this.$router.onReady(async () => {
@@ -178,25 +159,6 @@ export default {
       } finally {
         this.loggingIn = false
       }
-    },
-
-    hasAuthOptions() {
-      return this.githubAuthEnabled || this.localAuthEnabled
-    },
-    loginGithub: function () {
-      const width  = 800
-      const height = 800
-      const left   = (screen.width / 2) - (width / 2);
-      const top    = (screen.height / 2) - (height / 2);
-      const url    = SpireApi.getBasePath() + '/auth/github';
-      const title  = 'Github'
-      const win    = window.open(url, title, 'toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=' + width + ', height=' + height + ', top=' + top + ', left=' + left);
-      var timer    = setInterval(() => {
-        if (win.closed) {
-          clearInterval(timer);
-          this.$router.push({ path: '/' })
-        }
-      }, 100);
     }
   }
 }

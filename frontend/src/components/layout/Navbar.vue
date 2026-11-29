@@ -38,9 +38,9 @@
             href="#" id="sidebarIcon" class="dropdown-toggle" role="button" data-toggle="dropdown" aria-haspopup="true"
             aria-expanded="false"
           >
-            <div :class="'avatar avatar-sm ' + (isUserLoggedIn() ? 'avatar-online' : '')">
+            <div :class="'avatar avatar-sm ' + (user && user.id ? 'avatar-online' : '')">
               <img
-                :src="getUserAvatar()"
+                src="@/assets/img/spire.png"
                 class="avatar-img rounded-circle" alt="..."
               >
             </div>
@@ -91,7 +91,7 @@
             >
               <div class="avatar avatar-sm avatar-online">
                 <img
-                  :src="getUserAvatar()"
+                  src="@/assets/img/spire.png"
                   class="avatar-img rounded-circle" alt="..."
                 >
               </div>
@@ -328,18 +328,6 @@ export default {
 
     isAppLocal() {
       return AppEnv.isAppLocal()
-    },
-
-    isUserLoggedIn() {
-      return this.user && this.user.avatar && this.user.avatar.length > 0
-    },
-
-    getUserAvatar() {
-      if (this.user && this.user.avatar && this.user.avatar.length > 0) {
-        return this.user.avatar
-      }
-
-      return require('@/assets/img/spire.png')
     },
 
     handleAppEnvLoaded() {

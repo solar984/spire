@@ -48,7 +48,6 @@ var spireTables = []models.Modelable{
 	&models.AnalyticEventCount{},
 	&models.UserEventLog{},
 	&models.UserServerResourcePermission{},
-	&models.CrashReport{},
 	&models.Setting{},
 }
 

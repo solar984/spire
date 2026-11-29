@@ -29,7 +29,6 @@
         :key="user.id"
       >
         <b-avatar
-          :src="user.avatar"
           size="30"
           variant="info"
           v-b-tooltip.hover.v-dark.top

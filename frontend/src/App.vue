@@ -78,6 +78,7 @@ export default {
   destroyed() {
     EventBus.$off("SPELL_LEGACY_ICONS_ENABLED", this.loadSpellIconSettings);
     SpireWebsocket.removeEventListener('message', this.handleWebsocketMessage);
+    SpireWebsocket.close()
   },
 
   methods: {

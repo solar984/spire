@@ -179,7 +179,6 @@ export default {
     return {
       debug: false,
 
-      githubAuthEnabled: AppEnv.isGithubAuthEnabled(),
       ROUTE: ROUTE,
 
       // api responses
@@ -242,9 +241,6 @@ export default {
       }
     },
 
-    hasAuthOptions() {
-      return this.githubAuthEnabled
-    },
     formatConnectionValue(field, value) {
       if (field === "Max Allowed Packet") {
         return this.formatBytes(value)

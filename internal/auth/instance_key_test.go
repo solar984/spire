@@ -30,7 +30,7 @@ func TestInstanceKeyAcrossRestarts(t *testing.T) {
 			t.Fatal("unexpected signing key or process environment change")
 		}
 		ciphertext := crypt.Encrypt("test-password", crypt.GetEncryptionKey())
-		token, err := NewController(nil, nil, nil, cfg).createJwtToken("17")
+		token, err := NewController(nil, nil, cfg).createJwtToken("17")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -40,7 +40,7 @@ func TestInstanceKeyAcrossRestarts(t *testing.T) {
 			t.Fatal("could not decrypt data after restart")
 		}
 		cache := gocache.New(time.Minute, 0)
-		cache.SetDefault("user-17", models.User{ID: 17})
+		cache.SetDefault("user-17", models.User{ID: 17, Provider: user.LoginProviderLocal})
 		m := user.NewContextMiddleware(nil, cache, cfg)
 		e := echo.New()
 		e.Use(m.HandleHeader(), m.HandleQuerystring())

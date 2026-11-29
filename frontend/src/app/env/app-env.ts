@@ -22,14 +22,6 @@ export class AppEnv {
     this._is_spire_initialized = value;
   }
 
-  static getFeatures() {
-    return this._features;
-  }
-
-  static setFeatures(value) {
-    this._features = value;
-  }
-
   static getSetting(name) {
     for (let s of this.getSettings()) {
       if (s.setting === name) {
@@ -96,10 +88,6 @@ export class AppEnv {
     return this.getEnv() === AppEnvProduction
   }
 
-  static isGithubAuthEnabled() {
-    return this.getFeatures() ? this.getFeatures().github_auth_enabled && this.isAppProduction() : false
-  }
-
   static isLocalAuthEnabled() {
     if (!this.getSettings()) {
       return false;
@@ -116,7 +104,6 @@ export class AppEnv {
   private static _os;
   private static _env;
   private static _version;
-  private static _features;
   private static _settings;
   private static _is_spire_initialized;
 
@@ -127,7 +114,6 @@ export class AppEnv {
       this.setOS(data.os)
       this.setEnv(data.env)
       this.setVersion(data.version)
-      this.setFeatures(data.features)
       this.setSettings(data.settings)
       this.setIsSpireInitialized(data.is_spire_initialized)
 

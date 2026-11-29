@@ -429,7 +429,6 @@ func (o *Init) InitApp(r *InitAppRequest) error {
 			UserName: r.Username,
 			FullName: r.Username,
 			Password: r.Password,
-			Provider: user.LoginProviderLocal,
 			IsAdmin:  true,
 		}
 

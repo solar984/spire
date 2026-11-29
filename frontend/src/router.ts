@@ -74,24 +74,9 @@ const router = new Router({
           meta: {title: "Emitter Viewer"},
         },
         {
-          path: '/test',
-          component: () => import('./views/Test.vue'),
-          meta: {title: "Test"},
-        },
-        {
           path: '/components',
           component: () => import('./views/Components.vue'),
           meta: {title: "Component Documentation"},
-        },
-        {
-          path: ROUTE.RELEASES,
-          component: () => import('./views/server-developer/Releases.vue'),
-          meta: {title: "Releases"},
-        },
-        {
-          path: util.format(ROUTE.RELEASE, ":version"),
-          component: () => import('./views/server-developer/Release.vue'),
-          meta: {title: "Release"},
         },
         {
           path: '/connections',
@@ -215,11 +200,6 @@ const router = new Router({
           component: () => import('./views/admin/player-event-logs/PlayerEventLogs.vue'),
           meta: {title: "Player Event Logs Explorer"},
         },
-        {
-          path: '/admin/ws-poc',
-          component: () => import('./views/admin/WebsocketPoc.vue'),
-          meta: {title: "Websocket POC"},
-        },
       ]
     },
 
@@ -240,11 +220,6 @@ const router = new Router({
       path: ROUTE.SPIRE_INITIALIZE,
       component: () => import('./views/SpireInitialize.vue'),
       meta: {title: "Spire Setup"},
-    },
-    {
-      path: '/fe-auth-callback',
-      component: () => import('./views/AuthCallback.vue'),
-      meta: {title: "Authentication Callback"},
     },
     {path: "*", redirect: ROUTE.ADMIN_ROOT},
   ]

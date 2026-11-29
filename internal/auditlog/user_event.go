@@ -8,7 +8,6 @@ import (
 	"github.com/Akkadius/spire/internal/models"
 	"github.com/labstack/echo/v4"
 	"github.com/patrickmn/go-cache"
-	"os"
 )
 
 type UserEvent struct {
@@ -69,16 +68,5 @@ func (e *UserEvent) LogUserEvent(c echo.Context, eventName string, description s
 			)
 		}
 
-		// monitor webhook
-		if conn.ServerDatabaseConnection.ID > 0 {
-			name := conn.ServerDatabaseConnection.Name
-			monitor := os.Getenv("DISCORD_MONITOR_URL")
-			if len(monitor) > 0 {
-				_ = discord.SendDiscordWebhook(
-					monitor,
-					fmt.Sprintf("[**Spire Audit Log**] [**%v**] [**%v**] %v", name, user.UserName, description),
-				)
-			}
-		}
 	}
 }

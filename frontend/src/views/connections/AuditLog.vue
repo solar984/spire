@@ -43,7 +43,6 @@
             <td class="text-center">
               <b-avatar
                 style="background-color: transparent;"
-                :src="e.user.avatar"
                 variant="info"
                 v-b-tooltip.hover.v-dark.top
                 :title="e.user.user_name"

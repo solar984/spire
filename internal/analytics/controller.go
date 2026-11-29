@@ -4,7 +4,6 @@ import (
 	"github.com/Akkadius/spire/internal/database"
 	"github.com/Akkadius/spire/internal/http/request"
 	"github.com/Akkadius/spire/internal/http/routes"
-	"github.com/Akkadius/spire/internal/influx"
 	"github.com/Akkadius/spire/internal/models"
 	"github.com/labstack/echo/v4"
 	"net/http"
@@ -12,15 +11,11 @@ import (
 )
 
 type Controller struct {
-	db     *database.Resolver
-	influx *influx.Client
+	db *database.Resolver
 }
 
-func NewController(
-	influx *influx.Client,
-	db *database.Resolver,
-) *Controller {
-	return &Controller{influx: influx, db: db}
+func NewController(db *database.Resolver) *Controller {
+	return &Controller{db: db}
 }
 
 func (a *Controller) Routes() []*routes.Route {

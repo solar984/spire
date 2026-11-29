@@ -1,13 +1,15 @@
 package backup
 
 import (
-	"bufio"
+	"errors"
 	"fmt"
 	"github.com/Akkadius/spire/internal/filepathcheck"
 	"github.com/Akkadius/spire/internal/pathmgmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type Mysql struct {
@@ -34,9 +36,10 @@ type MysqlBackupResponse struct {
 	Command  string `json:"command"`
 	StdOut   string `json:"stdout"`
 	FilePath string `json:"file_path"`
+	Error    string `json:"error,omitempty"`
 }
 
-func (m *Mysql) Backup(r BackupRequest) MysqlBackupResponse {
+func (m *Mysql) Backup(r BackupRequest) (MysqlBackupResponse, error) {
 	var args = []string{"database:dump"}
 
 	args = append(args, "--table-lock=false")
@@ -69,63 +72,48 @@ func (m *Mysql) Backup(r BackupRequest) MysqlBackupResponse {
 	}
 
 	runPath := m.pathmanager.GetWorldBinPath()
-	err := filepathcheck.ValidateSafePath(m.pathmanager.GetEQEmuServerPath(), runPath)
-	if err != nil {
-		return MysqlBackupResponse{
-			Command:  fmt.Sprintf("%v %v", runPath, strings.Join(args, " ")),
-			StdOut:   fmt.Sprintf("failed to validate path: %v", err),
-			FilePath: "",
-		}
-	}
-
+	serverDir := m.pathmanager.GetEQEmuServerPath()
 	cmd := exec.Command(runPath, args...)
-	cmd.Dir = m.pathmanager.GetEQEmuServerPath()
-	stdout, _ := cmd.StdoutPipe()
-	cmd.Stderr = cmd.Stdout
-	err = cmd.Start()
+	cmd.Dir = serverDir
+	result := MysqlBackupResponse{Command: cmd.String()}
+	if err := filepathcheck.ValidateSafePath(serverDir, runPath); err != nil {
+		return result, err
+	}
+
+	started := time.Now()
+	output, err := cmd.CombinedOutput()
+	result.StdOut = StripAnsi(string(output))
 	if err != nil {
-		fmt.Printf("failed to start command: %v", err)
+		return result, fmt.Errorf("world database:dump failed: %w", err)
 	}
 
-	output := ""
-	scanner := bufio.NewScanner(stdout)
-	scanner.Split(bufio.ScanLines)
-	for scanner.Scan() {
-		fmt.Printf("[Backup] %v\n", scanner.Text())
-		output += fmt.Sprintf("%v\n", scanner.Text())
-	}
-
-	err = cmd.Wait()
-	if err != nil {
-		fmt.Printf("failed to run command: %v", err)
-	}
-
-	finalPath := ""
-	for _, s := range strings.Split(output, "\n") {
-		if strings.Contains(s, "dump created at ") {
-			split := strings.Split(s, "dump created at")
-			if len(split) > 0 {
-				path := strings.ReplaceAll(split[1], "]", "")
-				path = strings.ReplaceAll(path, "[", "")
-				path = strings.TrimSpace(path)
-				path = filepath.Join(m.pathmanager.GetEQEmuServerPath(), path)
-				finalPath = path
-			}
+	// With compression world reports the SQL file first, then the final archive.
+	var path string
+	for _, line := range strings.Split(result.StdOut, "\n") {
+		if _, tail, ok := strings.Cut(line, "dump created at ["); ok {
+			path, _, _ = strings.Cut(tail, "]")
 		}
 	}
-
-	err = filepathcheck.ValidateSafePath(m.pathmanager.GetEQEmuServerPath(), finalPath)
+	if path == "" {
+		return result, errors.New("world did not report a backup file")
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(serverDir, path)
+	}
+	if filepath.Dir(path) != m.pathmanager.GetBackupsDir() {
+		return result, errors.New("world reported a file outside the backups directory")
+	}
+	info, err := os.Lstat(path)
 	if err != nil {
-		return MysqlBackupResponse{
-			Command:  fmt.Sprintf("%v %v", runPath, strings.Join(args, " ")),
-			StdOut:   fmt.Sprintf("failed to validate path: %v", err),
-			FilePath: "",
-		}
+		return result, fmt.Errorf("checking backup file: %w", err)
 	}
-
-	return MysqlBackupResponse{
-		Command:  fmt.Sprintf("%v %v", runPath, strings.Join(args, " ")),
-		StdOut:   output,
-		FilePath: finalPath,
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		return result, errors.New("world did not produce a nonempty regular backup file")
 	}
+	// Titanium reuses filenames throughout the day. Allow for filesystem time resolution.
+	if info.ModTime().Before(started.Truncate(time.Second)) {
+		return result, errors.New("the reported backup file predates this run")
+	}
+	result.FilePath = path
+	return result, nil
 }

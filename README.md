@@ -32,7 +32,6 @@
 
 - [Why Spire?](#why-spire)
 - [Using Spire - Locally](#using-spire---locally)
-- [Using Spire - Hosted](#using-spire---hosted)
 - [Using Spire - Locally, but Remote](#using-spire---locally-but-remote)
 - [Feature Requests](#feature-requests)
 - [Reporting Bugs](#reporting-bugs)
@@ -52,22 +51,13 @@ Built for the long haul with code generation to make keeping things up to date f
 
 ## Using Spire - Locally
   
+Sign in with the local Spire administrator created during stack setup. Collaborators can use local accounts created under **Manage Users**.
+
 Build Spire from this checkout in the sr-stack Spire builder. See [Developer setup](#developer-setup) for the release build and instance configuration.
 
 ![image](https://user-images.githubusercontent.com/3319450/192069875-ba916482-d28f-4b56-8819-7ce971781e87.png)
 
 ![image](https://user-images.githubusercontent.com/3319450/192070079-48a7ed8c-fd7e-4ae5-aa03-db9e5af8d677.png)  
-
-## Using Spire - Hosted
-
-If you don't want to install Spire, but you just want to have it connected to your database over the internet similar to how EOC worked (If you're familiar with it) - you can do so by using the hosted Spire at http://spire.akkadius.com/ and navigate to the login page @ http://spire.akkadius.com/login
-
-![image](https://user-images.githubusercontent.com/3319450/192075339-69893324-0c0c-45a6-827e-4deaa0a338bb.png)
-
-Once you've signed in with your Github account, you can manage your server connections. Navigate to **Create New** to create a new connection. Once you have connections created it is easy to switch between your connections and they are displayed at the bottom left.
-
-![image](https://user-images.githubusercontent.com/3319450/192075441-6e2e6caf-671b-462c-9d44-9ad13ee726fd.png)
-
 
 ## Using Spire - Locally, but Remote
 
@@ -101,7 +91,6 @@ Want to help contribute to Spire? Anyone can submit [pull requests](https://gith
 | ./internal/pathmgmt | Where application path logic is held. Used to detect EQEmu server locations|
 | ./internal/permissions | Permissions logic |
 | ./internal/console | Where most application console commands are held|
-| ./internal/influx | InfluxDB client, used for telemetry|
 | ./internal/clientfiles | EverQuest client files manipulation package. Currently handles importing and exporting of Spells and DbStr|
 | ./internal/desktop | Package that handles opening up Spire in desktop environments when the application executable is double clicked |
 | ./internal/http | Core application HTTP package. Routes, middleware, controllers are held here |
