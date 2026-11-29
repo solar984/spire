@@ -34,8 +34,7 @@
     "vue": "^2.7.16",
     "vue-backtotop": "^1.6.1",
     "vue-router": "^3.5.3",
-    "vue2-leaflet": "^2.7.1",
-    "vuex": "^3.6.2"
+    "vue2-leaflet": "^2.7.1"
   },
   "devDependencies": {
     "@babel/plugin-proposal-optional-chaining": "^7.21.0",
