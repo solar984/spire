@@ -24,11 +24,11 @@
               <!-- Local Login -->
               <div v-if="localAuthEnabled" class="fade-in">
                 <div class="form-group">
-                  <label for="formGroupExampleInput">Username</label>
+                  <label for="username">Username</label>
                   <input
                     type="text"
                     class="form-control"
-                    autocomplete="off"
+                    autocomplete="username"
                     id="username"
                     name="username"
                     v-model="username"
@@ -36,16 +36,15 @@
                   >
                 </div>
                 <div class="form-group">
-                  <label for="formGroupExampleInput2">Password</label>
+                  <label for="password">Password</label>
                   <div class="input-group">
                     <input
                       :type="(showPassword ? 'text' : 'password')"
                       class="form-control"
-                      autocomplete="off"
+                      autocomplete="current-password"
                       id="password"
                       name="password"
                       v-model="password"
-                      v-on:keyup.enter="loginSpire"
                       placeholder="Your password..."
                     >
 
@@ -62,7 +61,7 @@
                 <button
                   type="submit"
                   class="btn btn-lg btn-dark btn-block"
-                  @click="loginSpire()"
+                  :disabled="loggingIn"
                   style="color:white"
                 >
                   <i class="fe fe-lock"></i>
@@ -118,6 +117,7 @@ export default {
       // login
       username: "",
       password: "",
+      loggingIn: false,
 
       showPassword: false,
 
@@ -153,6 +153,8 @@ export default {
   },
   methods: {
     async loginSpire() {
+      if (this.loggingIn) return
+      this.loggingIn = true
       try {
         const r = await axios.post(SpireApi.getBasePath() + "/auth/login", {
           username: this.username,
@@ -165,17 +167,7 @@ export default {
             UserContext.storeAccessToken(r.data.data.token)
             SpireApi.reloadAxios()
 
-            setTimeout(() => {
-              const query = this.$route.query
-              if (query.redirect) {
-                this.$router.push(query.redirect).catch((e) => {
-                })
-              } else {
-                this.$router.push(ROUTE.HOME).catch((e) => {
-                })
-              }
-
-            }, 100)
+            await this.$router.push(this.$route.query.redirect || ROUTE.HOME).catch(() => {})
           }
         }
       } catch (err) {
@@ -183,6 +175,8 @@ export default {
         if (err.response && err.response.data && err.response.data.error) {
           this.error = err.response.data.error
         }
+      } finally {
+        this.loggingIn = false
       }
     },
 

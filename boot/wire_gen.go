@@ -13,7 +13,6 @@ import (
 	"github.com/Akkadius/spire/internal/auditlog"
 	"github.com/Akkadius/spire/internal/auth"
 	"github.com/Akkadius/spire/internal/backup"
-	"github.com/Akkadius/spire/internal/clientfiles"
 	"github.com/Akkadius/spire/internal/connection"
 	"github.com/Akkadius/spire/internal/console/cmd"
 	"github.com/Akkadius/spire/internal/database"
@@ -88,13 +87,9 @@ func InitializeApplication() (App, error) {
 	connectionsController := controllers.NewConnectionsController(resolver, cache, create, check, service, init, userUser)
 	appController := app.NewController(cache, init, userUser, settings, resolver)
 	queryController := query.NewController(resolver, appLogger)
-	exporter := clientfiles.NewExporter(appLogger)
-	importer := clientfiles.NewImporter(appLogger)
-	clientfilesController := clientfiles.NewController(exporter, importer, resolver)
 	staticMapController := staticmaps.NewStaticMapController(resolver)
 	eqemuanalyticsController := eqemuanalytics.NewController(resolver)
 	authedController := eqemuanalytics.NewAuthedController(resolver)
-	assetsController := assets.NewController(resolver)
 	permissionsController := permissions.NewController(resolver, service)
 	userController := user.NewController(resolver, userUser, encrypter)
 	settingsController := spire.NewSettingController(resolver, encrypter, settings)
@@ -104,14 +99,13 @@ func InitializeApplication() (App, error) {
 	launcher := eqemuserver.NewLauncher(appLogger, config, settings, pathManagement, eqemuserverClient, clientManager, crashLogWatcher)
 	userEvent := auditlog.NewUserEvent(resolver, cache)
 	eqemuserverController := eqemuserver.NewController(resolver, eqemuserverClient, appLogger, config, pathManagement, launcher, cache, userEvent)
-	publicController := eqemuserver.NewPublicController(resolver, eqemuserverClient, config, pathManagement, settings)
 	eqemuserverconfigController := eqemuserverconfig.NewController(config)
 	backupController := backup.NewController(mysql, pathManagement)
 	handler := websocket.NewHandler(pathManagement)
 	websocketController := websocket.NewController(pathManagement, handler, clientManager, appLogger)
 	systemController := system.NewController()
 	modelsController := models.NewController()
-	bootAppControllerGroups := provideControllers(helloWorldController, controller, meController, analyticsController, connectionsController, appController, queryController, clientfilesController, staticMapController, eqemuanalyticsController, authedController, assetsController, permissionsController, userController, settingsController, eqemuserverController, publicController, eqemuserverconfigController, backupController, websocketController, systemController, modelsController)
+	bootAppControllerGroups := provideControllers(helloWorldController, controller, meController, analyticsController, connectionsController, appController, queryController, staticMapController, eqemuanalyticsController, authedController, permissionsController, userController, settingsController, eqemuserverController, eqemuserverconfigController, backupController, websocketController, systemController, modelsController)
 	aaAbilityController := crudcontrollers.NewAaAbilityController(resolver, userEvent)
 	aaRankController := crudcontrollers.NewAaRankController(resolver, userEvent)
 	aaRankEffectController := crudcontrollers.NewAaRankEffectController(resolver, userEvent)

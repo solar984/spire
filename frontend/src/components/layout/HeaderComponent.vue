@@ -19,10 +19,8 @@ import slugify from "slugify";
 
 export default {
   name: "HeaderComponent",
-  data() {
-    return {
-      headerId: ""
-    }
+  computed: {
+    headerId() { return slugify(this.header.toLowerCase()) }
   },
   props: {
     header: {
@@ -33,9 +31,6 @@ export default {
       type: String,
       required: false
     }
-  },
-  mounted() {
-    this.headerId = slugify(this.header.toLowerCase())
   }
 }
 </script>

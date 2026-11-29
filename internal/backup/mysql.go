@@ -68,7 +68,7 @@ func (m *Mysql) Backup(r BackupRequest) MysqlBackupResponse {
 		args = append(args, "--compress")
 	}
 
-	runPath := filepath.Join(m.pathmanager.GetEQEmuServerPath(), "bin", "world")
+	runPath := m.pathmanager.GetWorldBinPath()
 	err := filepathcheck.ValidateSafePath(m.pathmanager.GetEQEmuServerPath(), runPath)
 	if err != nil {
 		return MysqlBackupResponse{
@@ -79,6 +79,7 @@ func (m *Mysql) Backup(r BackupRequest) MysqlBackupResponse {
 	}
 
 	cmd := exec.Command(runPath, args...)
+	cmd.Dir = m.pathmanager.GetEQEmuServerPath()
 	stdout, _ := cmd.StdoutPipe()
 	cmd.Stderr = cmd.Stdout
 	err = cmd.Start()

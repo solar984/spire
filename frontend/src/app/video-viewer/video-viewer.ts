@@ -78,6 +78,9 @@ export default class VideoViewer {
                   videoEl.style.display = "block";
                 }
               }
+            }).catch(error => {
+              // Changing viewer or scrolling can interrupt a pending play request.
+              if (error.name !== "AbortError") console.warn("Preview playback failed", error)
             });
 
             // @ts-ignore

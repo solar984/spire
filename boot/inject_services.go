@@ -4,7 +4,6 @@ import (
 	"github.com/Akkadius/spire/internal/assets"
 	"github.com/Akkadius/spire/internal/auditlog"
 	"github.com/Akkadius/spire/internal/backup"
-	"github.com/Akkadius/spire/internal/clientfiles"
 	"github.com/Akkadius/spire/internal/connection"
 	"github.com/Akkadius/spire/internal/desktop"
 	"github.com/Akkadius/spire/internal/eqemuserver"
@@ -25,8 +24,6 @@ var serviceSet = wire.NewSet(
 	connection.NewCreate,
 	connection.NewCheck,
 	desktop.NewWebBoot,
-	clientfiles.NewExporter,
-	clientfiles.NewImporter,
 	eqemuserverconfig.NewConfig,
 	spireconfig.Load,
 	pathmgmt.NewPathManagement,

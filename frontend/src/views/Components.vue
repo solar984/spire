@@ -114,6 +114,8 @@
 
     <range-visualizer :unit-marker="rangeVisual" class="mt-3"/>
 
+    <p v-if="previewError" class="alert alert-warning">{{ previewError }}</p>
+
     <!-- Item Preview -->
     <div class="header mt-md-1">
       <div class="header-body">
@@ -530,22 +532,19 @@ import EqTab                from "@/components/eq-ui/EQTab";
 import EqProgressBar        from "@/components/eq-ui/EQProgressBar";
 import PageHeader           from "@/components/layout/PageHeader";
 import EqItemCardPreview        from "@/components/preview/EQItemCardPreview";
-import {EXAMPLE_ITEM_DATA}      from "@/app/constants/eq-example-item-data";
 import EqSpellPreview           from "@/components/preview/EQSpellCardPreview";
-import {EXAMPLE_SPELL_DATA}     from "@/app/constants/eq-example-spell-data";
 import NpcSpecialAbilities      from "@/components/tools/NpcSpecialAbilities";
 import RangeVisualizer          from "../components/tools/RangeVisualizer";
 import EqNpcCardPreview         from "../components/preview/EQNpcCardPreview";
-import {NpcTypeApi}        from "../app/api";
+import {ItemApi, NpcTypeApi, SpellsNewApi}        from "../app/api";
 import {SpireApi}          from "../app/api/spire-api";
-import {SpireQueryBuilder} from "../app/api/spire-query-builder";
 import ContentArea              from "../components/layout/ContentArea";
 import FacialAppearanceSelector from "../components/selectors/FacialAppearanceSelector";
 import EqModal                  from "@/components/eq-ui/EQModal.vue";
 import EqCheckbox               from "@/components/eq-ui/EQCheckbox.vue";
 
 export default {
-  name: "Home",
+  name: "Components",
   components: {
     EqCheckbox,
     EqModal,
@@ -572,9 +571,11 @@ export default {
       redProgress: 50,
       yellowProgress: 50,
       rangeVisual: 157,
-      items: EXAMPLE_ITEM_DATA,
-      spells: EXAMPLE_SPELL_DATA,
-      // npcs: {},
+      items: [],
+      spells: [],
+      npcs: [],
+      previewError: "",
+      progressTimer: null,
       specialAbilityInput: "1,1,3000,50^2,1,1,1000,2340^3,1,20,0,0,0,0,100,0^4,1,0,100,0,0,0,100,0^11,1,4,150,0,0,5^29,1,50^40,1,10,10,100^7,1^10,1^14,1^19,1^22,1^25,1^26,1",
 
       spellIcons: [
@@ -597,59 +598,30 @@ export default {
     }
   },
 
-  created() {
-    this.npcs = {}
+  beforeDestroy() {
+    clearInterval(this.progressTimer)
   },
   async mounted() {
-    setInterval(() => {
+    this.progressTimer = setInterval(() => {
       this.blueProgress   = Math.floor(Math.random() * 100 + 1)
       this.redProgress    = Math.floor(Math.random() * 100 + 1)
       this.orangeProgress = Math.floor(Math.random() * 100 + 1)
       this.yellowProgress = Math.floor(Math.random() * 100 + 1)
     }, 1000);
 
-    // load NPCS with relationships
-    let npcIDs = [
-      32040,
-      189009,
-      30073,
-      159691,
-      702065,
-      511,
-      68135,
-      150206,
-    ]
-
-    let builder = (new SpireQueryBuilder())
-
-    builder.includes(
-      [
-        "NpcSpell.NpcSpellsEntries.SpellsNew",
-        "NpcFactions.NpcFactionEntries.FactionList",
-        "NpcFactions",
-        "NpcEmotes",
-        "Merchantlists.Items",
-        "Loottable.LoottableEntries.LootdropEntries.Item"
-      ]
-    )
-    builder.orderBy(["id"])
-
-    const response = await (new NpcTypeApi(...SpireApi.cfg())).getNpcTypesBulk({
-        body: {
-          ids: npcIDs
-        },
-      },
-      {
-        query: builder.get()
-      }
-    )
-
-    if (response.status === 200 && response.data && parseInt(response.data.length) > 0) {
-      this.npcs = response.data
+    const config = SpireApi.cfg()
+    try {
+      const [items, spells, npcs] = await Promise.all([
+        new ItemApi(...config).getItemsBulk({body: {ids: [1001, 1002]}}),
+        new SpellsNewApi(...config).getSpellsNewsBulk({body: {ids: [13, 17]}}),
+        new NpcTypeApi(...config).getNpcTypesBulk({body: {ids: [32040, 30073, 511]}}),
+      ])
+      this.items = items.data
+      this.spells = spells.data
+      this.npcs = npcs.data
+    } catch {
+      this.previewError = "Could not load preview records from the game database."
     }
-
-    this.$forceUpdate()
-
   },
 }
 </script>

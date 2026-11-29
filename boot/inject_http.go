@@ -6,7 +6,6 @@ import (
 	"github.com/Akkadius/spire/internal/assets"
 	"github.com/Akkadius/spire/internal/auth"
 	"github.com/Akkadius/spire/internal/backup"
-	"github.com/Akkadius/spire/internal/clientfiles"
 	"github.com/Akkadius/spire/internal/eqemuanalytics"
 	"github.com/Akkadius/spire/internal/eqemuserver"
 	"github.com/Akkadius/spire/internal/eqemuserverconfig"
@@ -45,14 +44,11 @@ var httpSet = wire.NewSet(
 	query.NewController,
 	eqemuanalytics.NewController,
 	eqemuanalytics.NewAuthedController,
-	clientfiles.NewController,
-	assets.NewController,
 	permissions.NewController,
 	user.NewController,
 	spire.NewSettingController,
 	staticmaps.NewStaticMapController,
 	eqemuserver.NewController,
-	eqemuserver.NewPublicController,
 	eqemuserverconfig.NewController,
 	websocket.NewController,
 	backup.NewController,
@@ -176,16 +172,13 @@ func provideControllers(
 	connections *controllers.ConnectionsController,
 	app *app.Controller,
 	query *query.Controller,
-	clientFilesController *clientfiles.Controller,
 	staticMaps *staticmaps.StaticMapController,
 	analyticsController *eqemuanalytics.Controller,
 	authedAnalyticsController *eqemuanalytics.AuthedController,
-	assetsController *assets.Controller,
 	permissionsController *permissions.Controller,
 	usersController *user.Controller,
 	settingsController *spire.SettingsController,
 	eqemuserverController *eqemuserver.Controller,
-	eqemuserverPublicController *eqemuserver.PublicController,
 	serverconfigController *eqemuserverconfig.Controller,
 	backupController *backup.Controller,
 	websocketController *websocket.Controller,
@@ -205,7 +198,6 @@ func provideControllers(
 		},
 		v1controllers: []routes.Controller{
 			settingsController,
-			clientFilesController,
 			permissionsController,
 			usersController,
 			eqemuserverController,
@@ -218,8 +210,6 @@ func provideControllers(
 		v1controllersNoAuth: []routes.Controller{
 			app,
 			staticMaps,
-			assetsController,
-			eqemuserverPublicController,
 			modelController,
 		},
 		v1Analytics: []routes.Controller{

@@ -98,18 +98,18 @@ func StaticAsset(config StaticConfig) echo.MiddlewareFunc {
 
 			file, err := openFile(config.Filesystem, name)
 			if err != nil {
-				return next(c)
+				return c.NoContent(http.StatusNotFound)
 			}
 
 			defer file.Close()
 
 			info, err := file.Stat()
 			if err != nil {
-				return next(c)
+				return c.NoContent(http.StatusNotFound)
 			}
 
 			if info.IsDir() {
-				return next(c)
+				return c.NoContent(http.StatusNotFound)
 			}
 
 			return serveFile(c, file, info)

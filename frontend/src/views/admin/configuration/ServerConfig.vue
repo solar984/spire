@@ -181,21 +181,11 @@
                 <small class="form-text text-muted mt-3">Used to authenticate your server as a registered server</small>
               </div>
 
-              <div class="form-group col-md-6">
-                <label class="form-label">Loginserver Password</label>
-                <div class="input-group">
-                  <input
-                    :type="passwordFieldType" class="form-control"
-                    v-model="inputs['server.world.loginserver' + i + '.password']"
-                  />
-                  <span class="input-group-append">
-                    <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()">
-                      <i class="fa fa-eye pr-1"></i>
-                      Show / Hide
-                    </button>
-                  </span>
-                </div>
-              </div>
+              <config-password-field
+                label="Loginserver Password"
+                :current-password="inputs['server.world.loginserver' + i + '.password']"
+                v-model="passwordEdits['server.world.loginserver' + i + '.password']"
+              />
             </div>
             <button type="button" class="btn btn-sm btn-dark" @click="clearSection('server.world.loginserver' + i)">
               Clear loginserver #{{ i }}
@@ -288,23 +278,11 @@
                 <input type="text" class="form-control" v-model="inputs['server.database.username']"/>
               </div>
 
-              <div class="form-group col-md-6">
-                <label class="form-label">Database Password</label>
-
-                <div class="input-group">
-                  <input
-                    :type="passwordFieldType" class="form-control"
-                    v-model="inputs['server.database.password']"
-                  />
-                  <span class="input-group-append">
-                  <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()"><i
-                    class="fa fa-eye"
-                  ></i>
-                      Show / Hide
-                  </button>
-                </span>
-                </div>
-              </div>
+              <config-password-field
+                label="Database Password"
+                :current-password="inputs['server.database.password']"
+                v-model="passwordEdits['server.database.password']"
+              />
             </div>
 
           </eq-tab>
@@ -341,23 +319,11 @@
                 <input type="text" class="form-control" v-model="inputs['server.content_database.username']"/>
               </div>
 
-              <div class="form-group col-md-6">
-                <label class="form-label">Database Password</label>
-
-                <div class="input-group">
-                  <input
-                    :type="passwordFieldType" class="form-control"
-                    v-model="inputs['server.content_database.password']"
-                  />
-                  <span class="input-group-append">
-                  <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()"><i
-                    class="fa fa-eye"
-                  ></i>
-                      Show / Hide
-                  </button>
-                </span>
-                </div>
-              </div>
+              <config-password-field
+                label="Database Password"
+                :current-password="inputs['server.content_database.password']"
+                v-model="passwordEdits['server.content_database.password']"
+              />
             </div>
 
             <button type="button" class="btn btn-sm btn-dark" @click="clearSection('server.content_database')">
@@ -394,23 +360,11 @@
                 <input type="text" class="form-control" v-model="inputs['server.qsdatabase.username']"/>
               </div>
 
-              <div class="form-group col-md-6">
-                <label class="form-label">Database Password</label>
-
-                <div class="input-group">
-                  <input
-                    :type="passwordFieldType" class="form-control"
-                    v-model="inputs['server.qsdatabase.password']"
-                  />
-                  <span class="input-group-append">
-                  <button class="btn btn-light btn-sm" type="button" @click="switchPasswordVisibility()"><i
-                    class="fa fa-eye"
-                  ></i>
-                      Show / Hide
-                  </button>
-                </span>
-                </div>
-              </div>
+              <config-password-field
+                label="Database Password"
+                :current-password="inputs['server.qsdatabase.password']"
+                v-model="passwordEdits['server.qsdatabase.password']"
+              />
             </div>
             <button type="button" class="btn btn-sm btn-dark" @click="clearSection('server.qsdatabase')">
               Clear log database
@@ -453,6 +407,7 @@
 </template>
 
 <script>
+import ConfigPasswordField from "./ConfigPasswordField.vue";
 import EqWindow        from "@/components/eq-ui/EQWindow.vue";
 import EqTabs          from "@/components/eq-ui/EQTabs.vue";
 import EqTab           from "@/components/eq-ui/EQTab.vue";
@@ -463,7 +418,7 @@ import {AppEnv}        from "@/app/env/app-env";
 
 export default {
   name: "ServerConfig",
-  components: { InfoErrorBanner, EqTab, EqTabs, EqWindow },
+  components: { ConfigPasswordField, InfoErrorBanner, EqTab, EqTabs, EqWindow },
   data() {
     return {
       original: {},
@@ -473,7 +428,7 @@ export default {
 
       maxLoginServers: 5,
 
-      passwordFieldType: 'password',
+      passwordEdits: {},
       loaded: false,
 
       // notification / errors
@@ -516,9 +471,7 @@ export default {
       })
     },
     loadQueryState() {
-      if (this.$route.query.s && this.$route.query.s.length > 0) {
-        this.tabSelected = this.$route.query.s
-      }
+      this.tabSelected = this.$route.query.s || "World Server"
     },
 
     generateRandomKey: function () {
@@ -533,6 +486,7 @@ export default {
     },
 
     clearSection(section) {
+      this.$delete(this.passwordEdits, section + ".password")
       for (const path of Object.keys(this.inputs)) {
         if (path.startsWith(section + ".")) this.$delete(this.inputs, path)
       }
@@ -543,8 +497,15 @@ export default {
       this.saving = true
       this.error = this.notification = ""
       try {
-        const { saved, changes } = await saveGameFields(this.original, this.inputs)
+        const fields = {...this.inputs}
+        for (const [path, edit] of Object.entries(this.passwordEdits)) {
+          if (edit?.clear) fields[path] = ""
+          else if (edit?.replacement) fields[path] = edit.replacement
+        }
+        const { saved, changes } = await saveGameFields(this.original, fields)
         this.original = saved
+        this.inputs = fieldInputs(saved)
+        this.passwordEdits = {}
         this.notification = changes.length ? "Server configuration updated." : "No changes to save."
         const connectionChanged = changes.some(c =>
           c.path === "server.world.longname" || /^server\.(database|content_database|qsdatabase)\./.test(c.path)
@@ -561,9 +522,6 @@ export default {
       } finally {
         this.saving = false
       }
-    },
-    switchPasswordVisibility() {
-      this.passwordFieldType = this.passwordFieldType === 'password' ? 'text' : 'password'
     }
   }
 }

@@ -1,9 +1,12 @@
 package docs
 
 import (
+	"encoding/json"
 	"html/template"
 	"net/http"
 	"regexp"
+	"strings"
+	"sync"
 
 	"github.com/labstack/echo/v4"
 	"github.com/swaggo/files"
@@ -26,10 +29,49 @@ func URL(url string) func(c *Config) {
 // WrapHandler wraps swaggerFiles.Handler and returns echo.HandlerFunc
 var WrapHandler = EchoWrapHandler()
 
+// Publish only operations registered in this build of Spire.
+func registeredSpec(e *echo.Echo) ([]byte, error) {
+	doc, err := swag.ReadDoc()
+	if err != nil {
+		return nil, err
+	}
+	var spec map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(doc), &spec); err != nil {
+		return nil, err
+	}
+	var paths map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(spec["paths"], &paths); err != nil {
+		return nil, err
+	}
+	active := make(map[string]bool)
+	param := regexp.MustCompile(`:(\w+)`)
+	for _, route := range e.Routes() {
+		path := param.ReplaceAllString(route.Path, "{$1}")
+		active[strings.ToLower(route.Method)+" "+path] = true
+	}
+	for path, methods := range paths {
+		for method := range methods {
+			if !active[method+" /api/v1"+path] {
+				delete(methods, method)
+			}
+		}
+		if len(methods) == 0 {
+			delete(paths, path)
+		}
+	}
+	spec["paths"], err = json.Marshal(paths)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(spec)
+}
+
 // EchoWrapHandler wraps `http.Handler` into `echo.HandlerFunc`.
 func EchoWrapHandler(confs ...func(c *Config)) echo.HandlerFunc {
 
-	handler := swaggerFiles.Handler
+	var once sync.Once
+	var spec []byte
+	var specErr error
 
 	config := &Config{
 		URL: "doc.json",
@@ -57,16 +99,20 @@ func EchoWrapHandler(confs ...func(c *Config)) echo.HandlerFunc {
 		}
 		path := matches[2]
 		prefix := matches[1]
-		handler.Prefix = prefix
 
 		switch path {
 		case "index.html":
 
 			index.Execute(c.Response().Writer, config)
 		case "doc.json":
-			doc, _ := swag.ReadDoc()
-			c.Response().Write([]byte(doc))
+			once.Do(func() { spec, specErr = registeredSpec(c.Echo()) })
+			if specErr != nil {
+				return specErr
+			}
+			return c.Blob(http.StatusOK, "application/json", spec)
 		default:
+			handler := *swaggerFiles.Handler
+			handler.Prefix = prefix
 			handler.ServeHTTP(c.Response().Writer, c.Request())
 
 		}
@@ -1877,6 +1923,7 @@ window.onload = function() {
     url: "{{.URL}}",
     dom_id: '#swagger-ui',
     validatorUrl: null,
+    supportedSubmitMethods: [],
     presets: [
       SwaggerUIBundle.presets.apis,
       SwaggerUIStandalonePreset
@@ -1894,4 +1941,3 @@ window.onload = function() {
 
 </html>
 `
-

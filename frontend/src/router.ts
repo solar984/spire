@@ -5,7 +5,6 @@ import * as util from "util";
 import {AppEnv} from "@/app/env/app-env";
 import {EventBus} from "@/app/event-bus/event-bus";
 import qs from "qs";
-import {scrollToHash} from "@/app/utility/scrollToTarget";
 
 Vue.use(Router)
 
@@ -18,38 +17,17 @@ const router = new Router({
     return result ? ('?' + result) : ''
   },
   scrollBehavior(to, from, savedPosition) {
-    // console.log("[scrollBehavior] to, from, savedPosition", to, from, savedPosition)
-
-    // if title is passed
     if (to.meta && to.meta.title) {
-      document.title = "[Spire] " + to.meta.title || "Spire"
+      document.title = "[Spire] " + to.meta.title
     }
-
-    // if link contains a hash target
+    if (savedPosition) return savedPosition
     if (to.hash) {
-      // for initial loads
-      if (to.fullPath === from.fullPath) {
-        setTimeout(() => {
-          scrollToHash(to)
-        }, 1000);
-      }
-      else if (to.fullPath !== from.fullPath) {
-        return null;
-      }
+      const target = document.getElementById(to.hash.slice(1))
+      if (target) target.scrollIntoView()
+      return null
     }
-
-    // otherwise resolve the state of location prior
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (savedPosition) {
-          resolve(savedPosition)
-        } else {
-          if (Object.keys(to.query).length === 0) {
-            resolve({x: 0, y: 0})
-          }
-        }
-      }, 400)
-    })
+    if (to.path !== from.path) return {x: 0, y: 0}
+    return null
   },
   routes: [
     {
@@ -91,16 +69,6 @@ const router = new Router({
           meta: {title: "Player Animation Viewer"},
         },
         {
-          path: ROUTE.CLIENT_FILES,
-          component: () => import('./views/client-files/ClientFiles.vue'),
-          meta: {title: "Client Files"},
-        },
-        {
-          path: ROUTE.STRINGS_DATABASE,
-          component: () => import('./views/strings-database/StringsDatabase.vue'),
-          meta: {title: "Strings Database (dbstr)"},
-        },
-        {
           path: ROUTE.EMITTER_VIEWER,
           component: () => import('./views/asset-viewers/EmitterViewer.vue'),
           meta: {title: "Emitter Viewer"},
@@ -116,46 +84,6 @@ const router = new Router({
           meta: {title: "Component Documentation"},
         },
         {
-          path: ROUTE.TASKS,
-          component: () => import('./views/tasks/TaskEditor.vue'),
-          meta: {title: "Task Editor"},
-        },
-        {
-          path: '/tasks/:id',
-          component: () => import('./views/tasks/TaskEditor.vue'),
-          meta: {title: "Task Editor"},
-        },
-        {
-          path: ROUTE.SPELLS_LIST,
-          component: () => import('./views/spells/Spells.vue'),
-          meta: {title: "Spells Browser"},
-        },
-        {
-          path: util.format(ROUTE.SPELL_EDIT, ":id"),
-          component: () => import('./views/spells/SpellEditor.vue'),
-          meta: {title: "Spell Edit"},
-        },
-        {
-          path: ROUTE.ITEMS_LIST,
-          component: () => import('./views/items/Items.vue'),
-          meta: {title: "Items Browser"},
-        },
-        {
-          path: util.format(ROUTE.ITEM_EDIT, ":id"),
-          component: () => import('./views/items/ItemEditor.vue'),
-          meta: {title: "Item Edit"},
-        },
-        {
-          path: ROUTE.LOOT,
-          component: () => import('./views/loot/Loot.vue'),
-          meta: {title: "Loot Edit"},
-        },
-        {
-          path: ROUTE.ZONES,
-          component: () => import('./views/zone/Zones.vue'),
-          meta: {title: "Zones"},
-        },
-        {
           path: ROUTE.RELEASES,
           component: () => import('./views/server-developer/Releases.vue'),
           meta: {title: "Releases"},
@@ -164,46 +92,6 @@ const router = new Router({
           path: util.format(ROUTE.RELEASE, ":version"),
           component: () => import('./views/server-developer/Release.vue'),
           meta: {title: "Release"},
-        },
-        {
-          path: ROUTE.MERCHANTS,
-          component: () => import('./views/merchants/Merchants.vue'),
-          meta: {title: "Merchants"},
-        },
-        {
-          path: util.format(ROUTE.MERCHANT_EDIT, ":id"),
-          component: () => import('./views/merchants/MerchantEdit.vue'),
-          meta: {title: "Merchant Edit"},
-        },
-        {
-          path: ROUTE.NPCS_EDIT,
-          component: () => import('./views/npcs/NPCs.vue'),
-          meta: {title: "NPC Grid Editor"},
-        },
-        {
-          path: ROUTE.NPC_EDIT,
-          component: () => import('./views/npcs/NpcEditor.vue'),
-          meta: {title: "NPC Editor"},
-        },
-        {
-          path: ROUTE.NPC_EMOTES_EDIT,
-          component: () => import('./views/npcs/NpcEmotesEditor.vue'),
-          meta: {title: "NPC Emotes Editor"},
-        },
-        {
-          path: ROUTE.NPC_SPELLS_EDIT,
-          component: () => import('./views/npcs/NpcSpellsEditor.vue'),
-          meta: {title: "NPC Spells Editor"},
-        },
-        {
-          path: util.format(ROUTE.NPC_SPELL_EDIT, ":id"),
-          component: () => import('./views/npcs/NpcSpellListEditor.vue'),
-          meta: {title: "NPC Spells List Editor"},
-        },
-        {
-          path: '/zone/:zone',
-          component: () => import('./views/zone/Zone.vue'),
-          meta: {title: "Zone"},
         },
         {
           path: '/connections',
@@ -221,11 +109,6 @@ const router = new Router({
           meta: {title: "Audit Log"},
         },
         {
-          path: ROUTE.SAGE,
-          component: () => import('./views/sage/Sage.vue'),
-          meta: {title: "Sage"},
-        },
-        {
           path: '/calculators',
           component: () => import('./views/Calculators.vue'),
           meta: {title: "Calculators"},
@@ -239,16 +122,6 @@ const router = new Router({
           path: '/expansions',
           component: () => import('./views/Expansion.vue'),
           meta: {title: "Expansions"},
-        },
-        {
-          path: ROUTE.BOT_SPELLS_EDIT,
-          component: () => import('./views/bots/BotSpellsEditor.vue'),
-          meta: {title: "Bot Spells List Editor"},
-        },
-        {
-          path: util.format(ROUTE.BOT_SPELL_EDIT, ":id"),
-          component: () => import('./views/bots/BotSpellListEditor.vue'),
-          meta: {title: "Bot Spells List Editor"},
         },
       ]
     },
@@ -272,11 +145,6 @@ const router = new Router({
           path: 'zones',
           component: () => import('./views/admin/ZoneServers.vue'),
           meta: {title: "Zone Servers"},
-        },
-        {
-          path: 'zoneservers/:port/logs',
-          component: () => import('./views/admin/ZoneLogs.vue'),
-          meta: {title: "Zone Logs"},
         },
         {
           path: ROUTE.ADMIN_CONFIG_DISCORD_CRASH_WEBHOOK,
@@ -341,17 +209,7 @@ const router = new Router({
           component: () => import('./views/admin/Backups.vue'),
           meta: {title: "Manual Backups"},
         },
-        {
-          path: ROUTE.ADMIN_CLIENT_FILE_DOWNLOADS,
-          component: () => import('./views/admin/tools/ClientAssets.vue'),
-          meta: {title: "Client Asset Management"},
-        },
 
-        {
-          path: ROUTE.ADMIN_TOOL_PLAYER_EVENT_LOGS,
-          component: () => import('./views/admin/player-event-logs/PlayerEventLogs.vue'),
-          meta: {title: "Player Event Logs Explorer"},
-        },
         {
           path: ROUTE.ADMIN_TOOL_PLAYER_EVENT_LOGS,
           component: () => import('./views/admin/player-event-logs/PlayerEventLogs.vue'),
@@ -388,6 +246,7 @@ const router = new Router({
       component: () => import('./views/AuthCallback.vue'),
       meta: {title: "Authentication Callback"},
     },
+    {path: "*", redirect: ROUTE.ADMIN_ROOT},
   ]
 })
 

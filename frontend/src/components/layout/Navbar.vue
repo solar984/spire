@@ -1,10 +1,9 @@
 <template>
   <nav
-    class="navbar navbar-vertical fade-in fixed-left navbar-expand-md navbar-dark navbar-vibrant"
+    class="navbar navbar-vertical sidebar-admin fade-in fixed-left navbar-expand-md navbar-dark navbar-vibrant"
     style="overflow-y: overlay"
     id="sidebar"
     @click.self="expandNavbar()"
-    v-if="!hideNavbar"
   >
     <div
       style="position: inherit; top: 50%; left: 10px; display: none"
@@ -30,9 +29,6 @@
       <router-link class="ml-3 mt-3" to="/">
         <h1 class="text-center eq-header small-mobile">
           Spire
-          <!--          <h3 class="text-center eq-header small-mobile d-inline" style="font-size: 40px">-->
-          <!--            [Admin]-->
-          <!--          </h3>-->
         </h1>
       </router-link>
 
@@ -55,133 +51,15 @@
 
       <div class="collapse navbar-collapse" id="sidebarCollapse">
         <div v-if="isAppLocal()">
-          <h6 class="navbar-heading mt-3">
-            Admin
-          </h6>
-
+          <h6 class="navbar-heading mt-3">Admin</h6>
           <ul class="navbar-nav mb-md-3">
-            <li class="nav-item" v-if="!isInAdmin()">
-              <router-link class="nav-link" :to="ROUTE.ADMIN_ROOT" exact>
-                <i class="ra ra-eye-shield mr-1"></i> Server Admin
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-
-            <nav-section-component
-              v-for="nav in adminNavs"
-              :key="nav.label"
-              :config="nav"
-              v-if="isInAdmin()"
-            />
-
-          </ul>
-
-          <h6 class="navbar-heading" v-if="isInAdmin()">
-            Content Tools
-          </h6>
-
-          <ul class="navbar-nav mb-md-3" v-if="isInAdmin()">
-            <li class="nav-item" >
-              <router-link class="nav-link" to="/calculators" exact>
-                <i class="ra ra-cog mr-1"></i> Calculators
-              </router-link>
-            </li>
+            <nav-section-component v-for="nav in adminNavs" :key="nav.label" :config="nav"/>
           </ul>
         </div>
-
-        <div v-if="!isInAdmin()">
-          <h6 class="navbar-heading">
-            Content Tools
-          </h6>
-
-          <ul class="navbar-nav mb-md-3">
-            <nav-section-component :config="botNav"/>
-            <nav-section-component :config="calculatorNav"/>
-
-            <li class="nav-item">
-              <router-link class="nav-link" to="/client-files">
-                <i class="ra ra-cycle mr-1"></i> Client File
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-
-            <li class="nav-item">
-              <router-link class="nav-link " to="/items">
-                <i class="ra ra-relic-blade mr-1"></i> Items
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-
-            <nav-section-component :config="npcNav"/>
-
-            <li class="nav-item">
-              <router-link class="nav-link " to="/sage">
-                <i class="ra ra-crystal-ball mr-1"></i> Sage
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-
-            <li class="nav-item">
-              <router-link class="nav-link " to="/strings-database">
-                <i class="ra  ra-scroll-unfurled mr-1"></i> Strings DB
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-            <li class="nav-item">
-              <router-link class="nav-link " to="/spells">
-                <i class="ra ra-book mr-1"></i> Spells
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-            <li class="nav-item">
-              <router-link class="nav-link " to="/tasks">
-                <i class="ra ra-zebra-shield mr-1"></i> Tasks
-                <b-badge class="ml-3" variant="primary">BETA</b-badge>
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-            <nav-section-component :config="viewerNav"/>
-
-            <li class="nav-item">
-              <router-link class="nav-link " to="/zones">
-                <i class="ra ra-wooden-sign mr-2"></i> Zones
-                <b-badge class="ml-3" variant="primary">ALPHA</b-badge>
-                <b-badge class="ml-3" variant="primary">NEW!</b-badge>
-              </router-link>
-            </li>
-
-          </ul>
-
-          <!-- Heading -->
-          <h6 class="navbar-heading">
-            Spire Docs
-          </h6>
-
-          <!-- Navigation -->
-          <ul class="navbar-nav mb-md-3">
-
-            <nav-section-component :config="spireApiNav"/>
-
-            <!-- Components -->
-            <li class="nav-item">
-              <a
-                :class="'nav-link collapse ' + (hasRoute('components') ? 'active' : 'collapsed')"
-                href="#sidebarComponents" data-toggle="collapse" role="button"
-                aria-expanded="false" aria-controls="sidebarComponents"
-              >
-                <i class="ra ra-burst-blob mr-1"></i> Components
-              </a>
-              <div :class="'collapse ' + (hasRoute('components') ? 'show' : '')" id="sidebarComponents">
-                <ul class="nav nav-sm flex-column">
-                  <li v-for="nav in componentNavs">
-                    <router-link class="nav-link" :to="nav.to">{{ nav.title }}</router-link>
-                  </li>
-                </ul>
-              </div>
-            </li>
-
-          </ul>
-        </div>
+        <h6 class="navbar-heading">Reference</h6>
+        <ul class="navbar-nav mb-md-3">
+          <nav-section-component v-for="nav in referenceNavs" :key="nav.label" :config="nav"/>
+        </ul>
 
         <h6 class="navbar-heading" v-if="appVersion">
           Version ({{ appEnv }}) {{ appVersion }}
@@ -247,7 +125,6 @@
 
 <script>
 
-import {App}                  from "@/constants/app";
 import NavbarDropdownMenu     from "@/components/layout/NavbarDropdownMenu";
 import NavbarUserSettingsCog  from "@/components/layout/NavbarUserSettingsCog";
 import UserContext            from "@/app/user/UserContext";
@@ -261,87 +138,25 @@ import {SpireApi}             from "@/app/api/spire-api";
 
 export default {
   computed: {
-    ROUTE() {
-      return ROUTE
+    referenceNavs() {
+      return [this.calculatorNav, this.viewerNav, this.componentNav, this.spireApiNav]
     },
   },
   components: { DbConnectionStatusPill, NavSectionComponent, NavbarDropdownMenu, NavbarUserSettingsCog },
   data() {
     return {
 
-      // state
-      lastPartition: "default",
-
-      backendBaseUrl: "",
       user: null,
-      hideNavbar: false,
       appEnv: AppEnv.getEnv(),
       appVersion: AppEnv.getVersion(),
-      appFeatures: AppEnv.getFeatures(),
-      botNav: {
-        label: "Bots",
-        labelIcon: "ra ra-reactor mr-1",
-        routePrefixMatches: ["bot"],
-        navs: [
-          {
-            title: "Spells",
-            to: ROUTE.BOT_SPELLS_EDIT,
-            icon: "ra ra-regeneration mr-1",
-            isAlpha: true,
-            isNew: true,
-            routes: ['bot-spells']
-          },
-        ]
-      },
-      npcNav: {
-        label: "NPCs",
-        labelIcon: "ra ra-dragon mr-1",
-        routePrefixMatches: ["npc", "merchant", "loot"],
-        navs: [
-          {
-            title: "Emotes",
-            to: ROUTE.NPC_EMOTES_EDIT,
-            icon: "ra ra-death-skull mr-1",
-            isAlpha: true,
-            isNew: true,
-            routes: ['npc-emotes']
-          },
-          {
-            title: "Merchants",
-            to: ROUTE.MERCHANTS,
-            icon: "ra ra-emerald mr-1",
-            isAlpha: true,
-            isNew: true,
-            routes: ['merchant', 'merchants']
-          },
-          {
-            title: "Spells",
-            to: ROUTE.NPC_SPELLS_EDIT,
-            icon: "ra ra-flame-symbol mr-1",
-            isAlpha: true,
-            isNew: true,
-            routes: ['npc-spells']
-          },
-          // {
-          //   title: "Loot",
-          //   to: ROUTE.LOOT,
-          //   icon: "ra ra-sword mr-1",
-          //   isAlpha: true,
-          //   isNew: true,
-          //   routes: ['loot']
-          // },
-        ]
-      },
       adminNavs: [
         { label: "Server Admin", labelIcon: "ra ra-eye-shield mr-1", to: ROUTE.ADMIN_ROOT, exact: true },
         { label: "Players Online", labelIcon: "ra ra-double-team mr-1", to: ROUTE.ADMIN_PLAYERS_ONLINE },
         { label: "Zone Servers", labelIcon: "ra ra-tower mr-1", to: ROUTE.ADMIN_ZONE_SERVERS },
         { label: "Backups", labelIcon: "fa fa-download mr-1", to: ROUTE.ADMIN_BACKUPS },
-        { label: "Client Files", labelIcon: "fa fa-download mr-1", to: ROUTE.ADMIN_CLIENT_FILE_DOWNLOADS },
         {
           label: "Configuration",
           labelIcon: "fa fa-cog mr-1",
-          routePrefixMatch: "admin/configuration",
           navs: [
             { title: "Server Config", to: ROUTE.ADMIN_SERVER_CONFIG, icon: "fa fa-cog mr-1" },
             {
@@ -356,23 +171,11 @@ export default {
               icon: "ra ra-alien-fire mr-1"
             },
             { title: "Server Rules", to: ROUTE.ADMIN_CONFIG_SERVER_RULES, icon: "ra ra-interdiction mr-1" },
-            { title: "UCS", to: ROUTE.ADMIN_SERVER_CONFIG + '?s=UCS', icon: "ra ra-speech-bubbles mr-1", exact: true },
-            {
-              title: "World Server",
-              to: ROUTE.ADMIN_SERVER_CONFIG + '?s=World+Server',
-              icon: "ra ra-double-team mr-1",
-              exact: true
-            },
-            {
-              title: "Zone Server",
-              to: ROUTE.ADMIN_SERVER_CONFIG + '?s=Zone+Server',
-              icon: "ra ra-player mr-1",
-              exact: true
-            },
           ]
         },
         {
-          label: "Database", labelIcon: "fa fa-database mr-1", routePrefixMatch: "admin/database",
+          label: "Database",
+          labelIcon: "fa fa-database mr-1",
           navs: [
             {
               title: "Database Config",
@@ -386,7 +189,6 @@ export default {
         {
           label: "Logs",
           labelIcon: "ra ra-telescope mr-1",
-          routePrefixMatch: "admin/tools/player",
           navs: [
             { title: "Discord Webhooks", to: ROUTE.ADMIN_DISCORD_WEBHOOK_SETTINGS, icon: "fa fa-cog mr-1" },
             { title: "File Logs", to: ROUTE.ADMIN_FILE_LOGS, icon: "fe fe-book mr-1" },
@@ -398,7 +200,6 @@ export default {
         {
           label: "Reloading (Global)",
           labelIcon: "fa fa-refresh mr-1",
-          routePrefixMatch: "admin/tools/player",
           to: ROUTE.ADMIN_RELOAD
         },
 
@@ -406,7 +207,6 @@ export default {
       viewerNav: {
         label: "Viewers",
         labelIcon: "ra ra-bleeding-eye mr-1",
-        routePrefixMatch: "viewer",
         navs: [
           { title: "Race Viewer", to: ROUTE.RACE_VIEWER, icon: "ra ra-monster-skull mr-1" },
           { title: "Item Model Viewer", to: ROUTE.ITEM_VIEWER, icon: "ra ra-crossed-swords mr-1" },
@@ -415,20 +215,18 @@ export default {
             title: "Player Animations",
             to: ROUTE.PLAYER_ANIMATION_VIEWER,
             icon: "ra ra-player-dodge mr-1",
-            isNew: true
           },
-          { title: "Emitter Viewer", to: ROUTE.EMITTER_VIEWER, icon: "ra  ra-droplet-splash mr-1", isNew: true },
-          { title: "Spell Animations", to: ROUTE.SPELL_ANIMATION_VIEWER, icon: "ra ra-dragon mr-1", isNew: true }
+          { title: "Emitter Viewer", to: ROUTE.EMITTER_VIEWER, icon: "ra  ra-droplet-splash mr-1" },
+          { title: "Spell Animations", to: ROUTE.SPELL_ANIMATION_VIEWER, icon: "ra ra-dragon mr-1" }
         ]
       },
       spireApiNav: {
         label: "Spire API Docs",
         labelIcon: "ra ra-book mr-1",
-        routePrefixMatches: ["swagger", "model-viewer"],
         navs: [
           {
             title: "Swagger API",
-            to: SpireApi.getBasePath() + '/swagger/index.html',
+            to: SpireApi.getBasePath() + '/swagger/index.html', external: true,
             icon: "ra ra-monster-skull mr-1"
           },
           {
@@ -438,25 +236,28 @@ export default {
           },
         ]
       },
-      componentNavs: [
-        { title: "Facial Appearance", to: "/components#facial-appearance" },
-        { title: "Progress Bars", to: "/components#progress-bars" },
-        { title: "Page Headers", to: "/components#page-headers" },
-        { title: "Range Visual", to: "/components#range-visual" },
-        { title: "Item Preview", to: "/components#item-preview" },
-        { title: "Spell Icons", to: "/components#spell-icons" },
-        { title: "Spell Preview", to: "/components#spell-preview" },
-        { title: "NPC Card Preview", to: "/components#npc-card-preview" },
-        { title: "NPC Special Abilities", to: "/components#npc-special-abilities" },
-        { title: "Table", to: "/components#table" },
-        { title: "Tabs", to: "/components#tabs" },
-        { title: "Form Elements", to: "/components#form-elements" },
-        { title: "Windows", to: "/components#windows" }
-      ],
+      componentNav: {
+        label: "Components",
+        labelIcon: "ra ra-burst-blob mr-1",
+        navs: [
+          { title: "Facial Appearance", to: "/components#facial-appearance" },
+          { title: "Progress Bars", to: "/components#progress-bars" },
+          { title: "Page Headers", to: "/components#page-headers" },
+          { title: "Range Visual", to: "/components#range-visual" },
+          { title: "Item Preview", to: "/components#item-preview" },
+          { title: "Spell Icons", to: "/components#spell-icons" },
+          { title: "Spell Preview", to: "/components#spell-preview" },
+          { title: "NPC Card Preview", to: "/components#npc-card-preview" },
+          { title: "NPC Special Abilities", to: "/components#npc-special-abilities" },
+          { title: "Table", to: "/components#table" },
+          { title: "Tabs", to: "/components#tabs" },
+          { title: "Form Elements", to: "/components#form-elements" },
+          { title: "Windows", to: "/components#windows" }
+        ]
+      },
       calculatorNav: {
         label: "Calculators",
         labelIcon: "ra ra-cog mr-1",
-        routePrefixMatch: "calculator",
         navs: [
           { title: "Race Calculator", to: "/calculators#race-bitmask-calculator", icon: "ra ra-eye-monster mr-1" },
           { title: "Class Calculator", to: "/calculators#class-bitmask-calculator", icon: "ra ra-lion mr-1" },
@@ -481,26 +282,19 @@ export default {
         ]
       },
 
-
     }
   },
   created() {
     EventBus.$on("HIDE_NAVBAR", this.toggleNavbarCollapse);
     EventBus.$on("APP_ENV_LOADED", this.handleAppEnvLoaded);
-    EventBus.$on("ROUTE_CHANGE", this.handleRouteChange);
   },
   destroyed() {
     EventBus.$off("HIDE_NAVBAR", this.toggleNavbarCollapse);
     EventBus.$off("APP_ENV_LOADED", this.handleAppEnvLoaded);
-    EventBus.$off("ROUTE_CHANGE", this.handleRouteChange);
   },
 
   async mounted() {
-    this.backendBaseUrl = App.BACKEND_BASE_URL
-    this.user           = await UserContext.getUser()
-
-    // sidebar
-    this.setSidebarStyle()
+    this.user = await UserContext.getUser()
 
     this.parseNinjaKeys()
   },
@@ -514,107 +308,22 @@ export default {
       }, 1)
     },
 
-    parseNinjaNav(nav) {
-      let keys = []
-      for (let n of nav) {
-        if (n.label && n.to) {
-          let adminPanelRouteEnabled = false
-          if (n.to.includes(ROUTE.ADMIN_ROOT)) {
-            if (!AppEnv.isAppLocal()) {
-              continue;
-            }
-            adminPanelRouteEnabled = true
-          }
-
+    parseNinjaKeys() {
+      const groups = this.isAppLocal() ? [...this.adminNavs, ...this.referenceNavs] : this.referenceNavs
+      const keys = []
+      for (const group of groups) {
+        for (const link of group.navs || [group]) {
+          const title = link.title ? `[${group.label}] ${link.title}` : group.label
           keys.push({
-            id: n.label,
-            title: (adminPanelRouteEnabled ? '[Admin] ' : '') + n.label,
+            id: title, title,
             handler: () => {
-              this.$router.push(n.to).catch((e) => {
-              })
+              if (link.external) window.location.assign(link.to)
+              else this.$router.push(link.to).catch(() => {})
             }
           })
         }
-
-        // children
-        if (n.navs) {
-          for (let c of n.navs) {
-            let adminPanelRouteEnabled = false
-            if (c.to.includes(ROUTE.ADMIN_ROOT)) {
-              if (!AppEnv.isAppLocal()) {
-                continue;
-              }
-              adminPanelRouteEnabled = true
-            }
-
-            keys.push({
-              id: `[${n.label}] ${c.title}`,
-              title: (adminPanelRouteEnabled ? '[Admin] ' : '') + `[${n.label}] ${c.title}`,
-              handler: () => {
-                this.$router.push(c.to).catch((e) => {
-                })
-              }
-            })
-          }
-        }
       }
-
-      return keys
-    },
-
-    parseNinjaKeys() {
-      let keys = []
-
-      let navs = [
-        this.adminNavs,
-        [this.botNav],
-        [this.npcNav],
-        [this.viewerNav],
-        [this.spireApiNav],
-        [this.componentNavs],
-        [this.calculatorNav],
-      ]
-
-      for (let n of navs) {
-        keys = keys.concat(this.parseNinjaNav(n))
-      }
-
-      let manualRoutes = [
-        { name: "Coffee", route: ROUTE.COFFEE },
-        { name: "Tasks", route: ROUTE.TASKS },
-        { name: "Items", route: ROUTE.ITEMS_LIST },
-        { name: "Spells", route: ROUTE.SPELLS_LIST },
-        { name: "Zones", route: ROUTE.ZONES },
-      ]
-
-      for (let m of manualRoutes) {
-        keys.push({
-          id: m.name, title: m.name, handler: () => {
-            this.$router.push(m.route).catch((e) => {
-            })
-          }
-        })
-      }
-
-      keys = keys.sort((a, b) => {
-        return a.title.localeCompare(b.title);
-      });
-
-
-      const ninja = document.querySelector('ninja-keys')
-      ninja.data  = keys
-    },
-
-    isInAdmin() {
-      return this.$route.path.includes("/admin")
-    },
-
-    getPartitionName() {
-      if (this.isInAdmin()) {
-        return "admin"
-      }
-
-      return "default"
+      document.querySelector('ninja-keys').data = keys.sort((a, b) => a.title.localeCompare(b.title))
     },
 
     isAppLocal() {
@@ -633,44 +342,10 @@ export default {
       return require('@/assets/img/spire.png')
     },
 
-    setSidebarStyle() {
-      setTimeout(() => {
-        if (this.lastPartition !== this.getPartitionName()) {
-          const sidebar = document.getElementById("sidebar")
-
-          if (sidebar) {
-            // remove all classes
-            sidebar.classList.remove("sidebar-admin")
-            sidebar.classList.remove("sidebar-normal")
-
-            // trigger reset class
-            // this tricks color animation to bring opacity down before transitioning back
-            // up with the other sidebar classes
-            sidebar.classList.add("sidebar-reset")
-
-            setTimeout(() => {
-              if (this.isInAdmin()) {
-                sidebar.classList.remove("sidebar-reset")
-                sidebar.classList.add("sidebar-admin")
-              } else {
-                sidebar.classList.remove("sidebar-reset")
-                sidebar.classList.add("sidebar-normal")
-              }
-            }, 300)
-          }
-
-          this.lastPartition = this.getPartitionName()
-        }
-      }, 10)
-    },
-
-    handleRouteChange() {
-      this.setSidebarStyle()
-    },
     handleAppEnvLoaded() {
       this.appEnv      = AppEnv.getEnv();
       this.appVersion  = AppEnv.getVersion();
-      this.appFeatures = AppEnv.getFeatures();
+      this.parseNinjaKeys()
     },
     expandNavbar() {
       Navbar.expand()
@@ -681,12 +356,6 @@ export default {
     toggleNavbarCollapse() {
       Navbar.toggleCollapse()
     },
-    hideNavBar() {
-      this.hideNavbar = !this.hideNavbar
-    },
-    hasRoute: function (partial) {
-      return (this.$route.path.indexOf(partial) > -1)
-    },
     hideNavbarAfterClick() {
       const sidebar = document.getElementById("sidebarCollapse")
       if (sidebar) {
@@ -695,14 +364,9 @@ export default {
     },
   },
   watch: {
-    $route(to, from) {
+    $route() {
       this.hideNavbarAfterClick()
     }
   }
 }
 </script>
-
-<style scoped>
-
-
-</style>

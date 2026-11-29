@@ -1,8 +1,6 @@
 package pathmgmt
 
 import (
-	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 
@@ -37,20 +35,16 @@ func (m *PathManagement) GetEqemuLoginServerConfigPath() string {
 }
 
 const (
-	binaryWorld             = "world"
-	binaryZone              = "zone"
-	binaryChatServer        = "ucs"
-	binaryLoginserver       = "loginserver"
-	binaryQueryserver       = "queryserv"
-	binaryExportClientFiles = "export_client_files"
-	binaryImportClientFiles = "import_client_files"
-	binDir                  = "bin"
-	logsDir                 = "logs"
-	backupsDir              = "backups"
-	questsDir               = "quests"
-	mapsDir                 = "maps"
-	exportDir               = "export"
-	importDir               = "import"
+	binaryWorld       = "world"
+	binaryZone        = "zone"
+	binaryChatServer  = "ucs"
+	binaryLoginserver = "loginserver"
+	binaryQueryserver = "queryserv"
+	binDir            = "bin"
+	logsDir           = "logs"
+	backupsDir        = "backups"
+	questsDir         = "quests"
+	mapsDir           = "maps"
 )
 
 // GetBinary returns the platform specific binary name
@@ -92,18 +86,6 @@ func (m *PathManagement) GetQSBinPath() string {
 	return filepath.Join(m.GetEQEmuServerBinPath(), GetBinary(binaryQueryserver))
 }
 
-func (m *PathManagement) GetExportClientFilesBinPath() string {
-	return filepath.Join(m.GetEQEmuServerBinPath(), GetBinary(binaryExportClientFiles))
-}
-
-func (m *PathManagement) GetImportClientFilesBinPath() string {
-	return filepath.Join(m.GetEQEmuServerBinPath(), GetBinary(binaryImportClientFiles))
-}
-
-func (m *PathManagement) GetExportDir() string {
-	return filepath.Join(m.GetEQEmuServerPath(), exportDir)
-}
-
 func (m *PathManagement) GetBackupsDir() string {
 	return filepath.Join(m.GetEQEmuServerPath(), backupsDir)
 }
@@ -114,15 +96,4 @@ func (m *PathManagement) GetQuestsDir() string {
 
 func (m *PathManagement) GetMapsDir() string {
 	return filepath.Join(m.GetEQEmuServerPath(), mapsDir)
-}
-
-func (m *PathManagement) MakeExportDirIfNotExists() error {
-	path := m.GetExportDir()
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		err := os.Mkdir(path, os.ModePerm)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }

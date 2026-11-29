@@ -27,14 +27,6 @@
             <tbody>
 
             <tr>
-              <td colspan="2" v-if="showEdit"><a
-                href="javascript:void(0)"
-                @click="editItem(itemData.id)"
-              >
-                Edit
-              </a></td>
-            </tr>
-            <tr>
               <td colspan="2"> {{ getItemTags() }}</td>
             </tr>
 
@@ -525,13 +517,11 @@ import {DB_RACE_NAMES, DB_RACES_SHORT}     from "@/app/constants/eq-races-consta
 import {DB_DIETIES, DB_DIETIES_FULL}       from "@/app/constants/eq-deities-constants";
 import EqDebug                             from "@/components/eq-ui/EQDebug";
 import EqSpellPreview                      from "@/components/preview/EQSpellCardPreview";
-import {EXAMPLE_SPELL_DATA}                from "@/app/constants/eq-example-spell-data";
 import EqWindow                            from "@/components/eq-ui/EQWindow";
 import {DB_BARD_SKILLS, DB_SKILLS}         from "@/app/constants/eq-skill-constants";
 import {AUG_TYPES}                         from "@/app/constants/eq-aug-constants";
 import {Spells}                            from "@/app/spells";
 import util                                from "util";
-import {ROUTE}                             from "@/routes";
 import EqCashDisplay                       from "@/components/eq-ui/EqCashDisplay";
 import {Items}                             from "@/app/items";
 import {FactionListApi}                    from "@/app/api/api/faction-list-api";
@@ -546,7 +536,6 @@ export default {
     return {
       hasAugs: false,
       hasEffects: false,
-      spells: EXAMPLE_SPELL_DATA,
       componentId: "",
       factionNames: [],
       stats: {
@@ -702,15 +691,6 @@ export default {
       if (this.showRelatedData) {
         this.renderRelatedData()
       }
-    },
-    editItem(itemId) {
-      this.$router.push(
-        {
-          path: util.format(ROUTE.ITEM_EDIT, itemId),
-          query: {}
-        }
-      ).catch(() => {
-      })
     },
     getTargetTypeColor(targetType) {
       return Spells.getTargetTypeColor(targetType)
@@ -1085,11 +1065,6 @@ export default {
       type: Object,
       default: {},
       required: true
-    },
-    showEdit: {
-      type: Boolean,
-      default: false,
-      required: false,
     },
     showRelatedData: {
       type: Boolean,

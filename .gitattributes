@@ -113,3 +113,6 @@ AUTHORS text
 
 # Preserve the registry tarballs used by offline npm installs.
 /deps/npm/** binary
+
+# Preserve the upstream preview pack byte-for-byte, including maps and sprite sheets.
+/preview-assets/** -text

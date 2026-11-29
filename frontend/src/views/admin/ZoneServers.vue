@@ -140,15 +140,6 @@
             :style="formatZoneRow(zone)"
           >
             <td style="text-align: center">
-              <router-link
-                style="font-size:12px; color: white"
-                class="btn btn-sm btn-primary mr-1"
-                :to="'zoneservers/' +zone.client_port + '/logs'"
-                title="Logs"
-              >
-                <i class="fa fa-eye"></i>
-              </router-link>
-
               <button
                 class="btn btn-sm btn-danger"
                 @click="killZone(zone)"

@@ -47,11 +47,10 @@ func NewService(
 // these are routes that manipulate the database that do not fall under CRUD routes
 func (s *Service) RegisterManualResources() map[string][]string {
 	return map[string][]string{
-		"Client Files": {"client-file"},
 
 		// admin server
-		"Server Configuration":    {"admin/serverconfig", "admin/questconfig"},
-		"Server System Resources": {"admin/system", "eqemuserver/system-all", "eqemuserver/get-websocket-auth"},
+		"Server Configuration":     {"admin/serverconfig", "admin/questconfig"},
+		"Server System Resources":  {"admin/system", "eqemuserver/system-all"},
 		"Server Players Online":    {"eqemuserver/client-list"},
 		"Server Dashboard Stats":   {"eqemuserver/dashboard-stats"},
 		"Server File Logs":         {"eqemuserver/log"},
@@ -251,7 +250,6 @@ func (s *Service) GetResources(routes []*echo.Route) []Resource {
 	}
 
 	// apply manually registered resources
-	// ex "Client Files": {"client-file"},
 	for resource, val := range s.RegisterManualResources() {
 		resources[resource] = val
 	}
