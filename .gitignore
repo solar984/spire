@@ -39,8 +39,10 @@ cpu.prof
 
 *.old
 
-# Keep all files supplied by go mod vendor, including embedded data.
+# Keep vendored Go source and embedded data.
 !/vendor/**
+# The upstream AppVeyor configuration contains a Slack webhook.
+/vendor/github.com/go-openapi/spec/appveyor.yml
 
 # Retain every locked npm package, including the package named tmp.
 !/deps/npm/**
