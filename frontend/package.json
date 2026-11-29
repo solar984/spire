@@ -13,7 +13,7 @@
     "@types/jquery": "^3.5.9",
     "@types/leaflet": "^1.7.9",
     "ansi-to-html": "^0.7.2",
-    "axios": "^0.18.0",
+    "axios": "^1.21.1",
     "bootstrap": "^4.6.1",
     "bootstrap-vue": "^2.21.2",
     "browserslist": "^4.24.3",
