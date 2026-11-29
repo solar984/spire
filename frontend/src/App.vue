@@ -286,7 +286,7 @@ export default {
 }
 </script>
 
-<style lang="scss">
+<style>
 
 .card-slim {
   padding: 18px !important;

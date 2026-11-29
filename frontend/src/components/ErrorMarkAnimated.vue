@@ -62,31 +62,30 @@ export default {
 }
 </script>
 
-<style lang="scss">
+<style>
 .error-mark {
   width: 45px;
   height: 45px;
   transition: transform .5s ease-out;
+}
 
-#red-exclamation {
+.error-mark #red-exclamation {
   animation: bounce .5s ease-out forwards;
   transform-origin: center center;
+}
 
-.exclamation {
+.error-mark #red-exclamation .exclamation {
   opacity: 0;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation: excl 1.5s ease forwards .5s;
 }
 
-.dot {
+.error-mark #red-exclamation .dot {
   opacity: 0;
   stroke-width: 30;
   stroke-linecap: round;
   animation: dot-fade .175s ease forwards .7s;
-}
-
-}
 }
 
 @keyframes excl {
