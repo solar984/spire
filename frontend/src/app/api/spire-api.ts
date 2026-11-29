@@ -67,47 +67,20 @@ export class SpireApi {
     })
 
     client.interceptors.response.use(response => {
-      return response;
-    }, error => {
-
-      // check if jwt signature invalid
-      // { "error": "Code=401, message=invalid or expired jwt, internal=signature is invalid" }
-      if (error.response.data && error.response.data.error) {
-        if (error.response.data.error.includes("invalid or expired jwt")) {
-          UserContext.deleteAccessToken()
-          // when we're not authorized (logged in)
-          // redirect to login screen
-          window.location.href = ROUTE.LOGIN
-          return
-        }
-      }
-
-      console.log("401 error", error)
-      if (error.response.status === 401) {
-        console.log("401 error", error.response)
-
-        // when we're not authorized (logged in)
-        // redirect to login screen
-        window.location.href = ROUTE.LOGIN
-        return
-
-        // blanket error for now
-        if (error.response.data && error.response.data.error) {
-          setTimeout(() => {
-            alert(error.response.data.error)
-          }, 500)
-        }
-
-      }
-
-      return Promise.reject(error);
-    });
-
-    client.interceptors.response.use(x => {
       // @ts-ignore
-      Debug.log(`[Request End] [${(Date.now() - x.config.meta.requestStartedAt)} ms] [${x.config.url}]`)
-      // Debug.log('Response:', JSON.stringify(response, null, 2))
-      return x
+      Debug.log(`[Request End] [${Date.now() - response.config.meta.requestStartedAt} ms] [${response.config.url}]`)
+      return response
+    }, error => {
+      const response = error.response
+      const message = response?.data?.error
+      const invalidToken = typeof message === "string" && message.includes("invalid or expired jwt")
+      if (invalidToken) {
+        UserContext.deleteAccessToken()
+      }
+      if (invalidToken || response?.status === 401) {
+        window.location.href = ROUTE.LOGIN
+      }
+      return Promise.reject(error)
     })
 
     return client
