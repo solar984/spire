@@ -10,9 +10,7 @@
 
     <dashboard-footer></dashboard-footer>
 
-    <back-to-top bottom="50px" right="50px">
-      <button type="button" class="btn btn-white btn-to-top"><i class="fa fa-chevron-up"></i></button>
-    </back-to-top>
+    <back-to-top/>
   </div>
 </template>
 
@@ -20,7 +18,7 @@
 import DashboardFooter from './Footer.vue'
 import DashboardHeader from './Header.vue'
 import DashboardNavbar from './Navbar.vue'
-import BackToTop from 'vue-backtotop'
+import BackToTop from './BackToTop.vue'
 import ContentArea from "@/components/layout/ContentArea.vue";
 
 export default {

@@ -12,14 +12,12 @@
 
     <footer/>
 
-    <back-to-top bottom="50px" right="50px">
-      <button type="button" class="btn btn-white btn-to-top"><i class="fa fa-chevron-up"></i></button>
-    </back-to-top>
+    <back-to-top/>
   </div>
 </template>
 
 <script lang="ts">
-import BackToTop from 'vue-backtotop'
+import BackToTop from '@/components/layout/BackToTop.vue'
 import Header from "@/components/layout/Header.vue";
 import Footer from "@/components/layout/Footer.vue";
 import ContentArea from "@/components/layout/ContentArea.vue";

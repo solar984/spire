@@ -571,14 +571,13 @@ html, body{
     .card,
     .dropdown-menu,
     .modal-content,
-    .vue-back-to-top btn,
     .custom-select,
     .table thead th,
     .toast-body,
     .toast-header,
     .b-form-tags,
     .form-control,
-    .vue-back-to-top .btn {
+    .btn.btn-to-top {
         background-color: #000000 !important;
         color: #d3dae6;
     }

@@ -32,7 +32,6 @@
     "toastify-js": "^1.12.0",
     "v-runtime-template": "^1.10.0",
     "vue": "^2.7.16",
-    "vue-backtotop": "^1.6.1",
     "vue-router": "^3.5.3",
     "vue2-leaflet": "^2.7.1"
   },
@@ -47,11 +46,6 @@
     "eslint-plugin-vue": "^5.0.0",
     "typescript": "^4.4.4",
     "vue-template-compiler": "^2.6.14"
-  },
-  "overrides": {
-    "vue-backtotop": {
-      "vue": "2.7.16"
-    }
   },
   "eslintConfig": {
     "root": true,
